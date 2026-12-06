@@ -122,7 +122,7 @@ export default function AuthPage({
       const res = await apiFetch(endpoint, {
         method: 'POST',
         body: JSON.stringify(payload),
-        timeoutMs: 6500,
+        timeoutMs: 45000,
       });
 
       const contentType = res.headers.get('content-type') || '';

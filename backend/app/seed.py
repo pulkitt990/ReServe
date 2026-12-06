@@ -23,23 +23,32 @@ def hash_pwd(password: str) -> str:
 async def seed():
     print("🌱 Seeding realistic test data for ReServe...")
     async with AsyncSessionLocal() as session:
-        
-        existing = await session.execute(text("SELECT id FROM users LIMIT 1"))
-        if existing.scalar() is not None:
-            print("Data already seeded. Skipping.")
-            return
-
-        # 0. Ensure default Admin operator exists
-        admin_user = User(
-            email="admin@reserve.local",
-            full_name="ReServe Network Ops Lead",
-            hashed_password=hash_pwd("AdminOps2026!"),
-            role=UserRole.ADMIN,
-            auth_provider="email",
-            is_active=True,
+        existing_admin = await session.execute(
+            text("SELECT id FROM users WHERE email = 'admin@reserve.local' LIMIT 1")
         )
-        session.add(admin_user)
-        await session.flush()
+        admin_row = existing_admin.scalar()
+        if admin_row is None:
+            admin_user = User(
+                email="admin@reserve.local",
+                full_name="ReServe Network Ops Lead",
+                hashed_password=hash_pwd("AdminOps2026!"),
+                role=UserRole.ADMIN,
+                auth_provider="email",
+                is_active=True,
+            )
+            session.add(admin_user)
+            await session.flush()
+        else:
+            admin_user = None
+
+        existing = await session.execute(text("SELECT id FROM donors LIMIT 1"))
+        if existing.scalar() is not None:
+            if admin_user is not None:
+                await session.commit()
+                print("Ensured default Admin account on existing database.")
+            else:
+                print("Data already seeded. Skipping.")
+            return
 
         # 1. Create Users & Donors
         donor_users_data = [
@@ -231,9 +240,9 @@ async def seed():
             session.add(listing)
 
         sample_audit = AuditLog(
-            actor_user_id=admin_user.id,
-            actor_email=admin_user.email,
-            actor_role=admin_user.role.value,
+            actor_user_id=admin_row or (admin_user.id if admin_user else None),
+            actor_email="admin@reserve.local",
+            actor_role=UserRole.ADMIN.value,
             action="seed_initialized",
             target_type="system",
             target_id="reserve_network",
