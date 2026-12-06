@@ -187,11 +187,6 @@ export default function ScratchReveal() {
     setIsFullyRevealed(true);
     setRevealPercent(100);
     trailSegmentsRef.current = [];
-    try {
-      window.sessionStorage.setItem('reserve_intro_skipped', '1');
-    } catch {
-      // Ignore storage errors
-    }
     if (scrollToHero) {
       requestAnimationFrame(() => {
         document.getElementById('hero-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -359,20 +354,15 @@ export default function ScratchReveal() {
         transition={{ duration: prefersReducedMotion ? 0.8 : 0.55, ease: 'easeOut' }}
         className="relative z-10 flex flex-col items-center justify-center pointer-events-none select-none px-6 text-center max-w-4xl"
       >
-        <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#1B4332] border border-[#2D6A4F] dark:border-[#52B788]/50 text-[#F4F2EC] dark:text-[#D8F3DC] text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] mb-4 shadow-md">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#52B788] animate-pulse" />
+        <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#495750] dark:text-stone-400 mb-4">
           AI Surplus Food Rescue Network
-        </span>
+        </p>
 
         <h1 className="text-[4.25rem] sm:text-[7.5rem] lg:text-[10.5rem] font-display font-black leading-[0.95] text-[#1B4332] dark:text-[#E9F7EF] tracking-tighter drop-shadow-[0_4px_24px_rgba(27,67,50,0.14)] dark:drop-shadow-[0_6px_36px_rgba(82,183,136,0.38)]">
           ReServe
         </h1>
 
-        <p className="text-base sm:text-2xl text-[#2D6A4F] dark:text-[#74C69D] font-semibold italic tracking-[0.28em] uppercase mt-3">
-          DevOps Edition
-        </p>
-
-        <p className="mt-4 text-xs sm:text-sm md:text-base text-[#24322B] dark:text-stone-200 max-w-md font-medium leading-relaxed">
+        <p className="mt-5 text-xs sm:text-sm md:text-base text-[#24322B] dark:text-stone-200 max-w-md font-medium leading-relaxed">
           Kitchens predict and post surplus before it spoils. Intelligent matching dispatches nearby
           NGOs in minutes.
         </p>

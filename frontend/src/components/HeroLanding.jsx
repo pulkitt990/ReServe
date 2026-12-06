@@ -298,8 +298,7 @@ export default function HeroLanding({
   const [introOptionalSkip] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      if (params.has('skip') || params.has('presentation')) return true;
-      return window.sessionStorage.getItem('reserve_intro_skipped') === '1';
+      return params.has('skip') || params.has('presentation');
     } catch {
       return false;
     }

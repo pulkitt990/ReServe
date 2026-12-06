@@ -81,7 +81,6 @@ function buildActivityItems(prevState, type, title, message, auditAction = null,
 function App() {
   const [isDemoMode, setIsDemoMode] = useState(false);
   const [activePersonaState, setActivePersonaState] = useState('landing');
-  const [hasVisitedDashboard, setHasVisitedDashboard] = useState(false);
   const [currentUser, setCurrentUser] = useState(() => {
     const u = getStoredUser();
     return u && !u.isDemo ? u : null;
@@ -284,7 +283,6 @@ function App() {
   const handleOpenAuth = useCallback((mode = 'login', role = 'donor') => {
     setIsDemoMode(false);
     setAuthConfig({ mode, role, nonce: Date.now() });
-    setHasVisitedDashboard(true);
     setActivePersonaState('auth');
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
@@ -311,7 +309,6 @@ function App() {
       }
 
       if (persona === 'landing' || persona === 'auth') {
-        if (persona === 'auth') setHasVisitedDashboard(true);
         setActivePersonaState(persona);
         window.scrollTo({ top: 0, behavior: 'instant' });
         return;
@@ -340,7 +337,6 @@ function App() {
         return;
       }
 
-      setHasVisitedDashboard(true);
       setActivePersonaState(persona);
       window.scrollTo({ top: 0, behavior: 'instant' });
     },
@@ -367,7 +363,6 @@ function App() {
     };
     setDemoState(nextState);
     setIsDemoMode(true);
-    setHasVisitedDashboard(true);
     setNotification(`Entered Interactive Demo as ${profile.organization} (${targetRole.toUpperCase()}).`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
@@ -375,7 +370,6 @@ function App() {
   const handleAuthSuccess = (userProfile, { isNewSignup = false } = {}) => {
     setIsDemoMode(false);
     setCurrentUser(userProfile);
-    setHasVisitedDashboard(true);
     setActivePersonaState(userProfile.role);
     setNotification(
       isNewSignup
@@ -837,7 +831,6 @@ function App() {
           <div className="w-full">
             <HeroLanding
               setActivePersona={setActivePersona}
-              skipReveal={hasVisitedDashboard}
               onOpenAuth={handleOpenAuth}
               currentUser={activeUser}
               showDemo={showDemo}
