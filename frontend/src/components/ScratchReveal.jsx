@@ -354,10 +354,6 @@ export default function ScratchReveal() {
         transition={{ duration: prefersReducedMotion ? 0.8 : 0.55, ease: 'easeOut' }}
         className="relative z-10 flex flex-col items-center justify-center pointer-events-none select-none px-6 text-center max-w-4xl"
       >
-        <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#495750] dark:text-stone-400 mb-4">
-          AI Surplus Food Rescue Network
-        </p>
-
         <h1 className="text-[4.25rem] sm:text-[7.5rem] lg:text-[10.5rem] font-display font-black leading-[0.95] text-[#1B4332] dark:text-[#E9F7EF] tracking-tighter drop-shadow-[0_4px_24px_rgba(27,67,50,0.14)] dark:drop-shadow-[0_6px_36px_rgba(82,183,136,0.38)]">
           ReServe
         </h1>
@@ -416,7 +412,7 @@ export default function ScratchReveal() {
             initial={{ opacity: 0.95 }}
             exit={{ opacity: 0, y: 8 }}
             transition={{ duration: 0.35 }}
-            className="absolute bottom-24 lg:bottom-10 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-3 w-full max-w-sm px-4"
+            className="absolute bottom-32 lg:bottom-16 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-3 w-full max-w-sm px-4"
           >
             {!prefersReducedMotion && (
               <div className="pointer-events-none flex flex-col items-center gap-1.5">
@@ -444,6 +440,11 @@ export default function ScratchReveal() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Subtle Bottom Footer Line */}
+      <p className="absolute bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-10 pointer-events-none select-none w-full px-6 text-center text-[10px] sm:text-xs font-semibold uppercase tracking-[0.22em] text-[#495750] dark:text-stone-400">
+        AI Surplus Food Rescue Network
+      </p>
     </div>
   );
 }
