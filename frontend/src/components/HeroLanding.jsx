@@ -55,8 +55,9 @@ function CountdownRingCanvas({ startTimeRef, onReset, onFallback }) {
     const width = Math.max(container.clientWidth, 260);
     const height = Math.max(container.clientHeight, 260);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
+    renderer.setSize(width, height, false);
     renderer.domElement.style.width = '100%';
+    renderer.domElement.style.maxWidth = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     container.innerHTML = '';
@@ -184,7 +185,7 @@ function CountdownRingCanvas({ startTimeRef, onReset, onFallback }) {
       if (!box || !box.width || !box.height) return;
       camera.aspect = box.width / box.height;
       camera.updateProjectionMatrix();
-      renderer.setSize(box.width, box.height);
+      renderer.setSize(box.width, box.height, false);
     });
     resizeObserver.observe(container);
 
@@ -381,7 +382,7 @@ export default function HeroLanding({
   };
 
   return (
-    <div className="w-full bg-[#F4F2EC] dark:bg-stone-900 text-[#18241F] dark:text-stone-100 font-sans selection:bg-[#1B4332] selection:text-white pb-32 lg:pb-16">
+    <div className="w-full overflow-x-clip bg-[#F4F2EC] dark:bg-stone-900 text-[#18241F] dark:text-stone-100 font-sans selection:bg-[#1B4332] selection:text-white pb-32 lg:pb-16">
       {/* Stage 1: Optional Dramatic Scratch Reveal */}
       {!(skipReveal || introOptionalSkip) && <ScratchReveal />}
 
@@ -732,15 +733,15 @@ export default function HeroLanding({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.35 }}
-            className="scroll-mt-20 pt-4"
+            className="scroll-mt-20 pt-4 overflow-x-clip"
           >
             {/* Optional Demo Part 1: Scroll-driven Sample Impact Metrics */}
             <ScrollImpactMetricsGroup metrics={IMPACT_METRICS} />
 
             {/* Optional Demo Part 2: Interactive 3D Food Rescue Network + 4-Step Visual Story */}
-            <section className="max-w-6xl mx-auto px-6 pb-20 space-y-10">
+            <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-20 space-y-10 overflow-x-clip">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          <div className="lg:col-span-5 space-y-4">
+          <div className="lg:col-span-5 space-y-4 min-w-0">
             <span className="inline-block py-1.5 px-3.5 rounded-full bg-reserve-dark/10 dark:bg-[#1B4332]/70 text-reserve-dark dark:text-[#52B788] font-bold text-xs uppercase tracking-widest">
               Presentation Demo • Simulated local data
             </span>
@@ -760,14 +761,14 @@ export default function HeroLanding({
                 <p className="text-xs font-semibold text-[#18241F] dark:text-white mt-0.5 truncate">
                   {activeDemoRoute.foodItem} • {activeDemoRoute.mealsLabel}
                 </p>
-                <p className="text-[11px] text-[#3E4C45] dark:text-stone-300 mt-0.5">
+                <p className="text-[11px] text-[#3E4C45] dark:text-stone-300 mt-0.5 break-words">
                   {activeDemoRoute.ngoName} • {activeDemoRoute.distanceLabel} • {activeDemoRoute.etaLabel} • {activeDemoRoute.matchLabel}
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="lg:col-span-7 min-w-0">
             <RescueNetwork3D onRouteChange={setActiveDemoRoute} />
           </div>
         </div>

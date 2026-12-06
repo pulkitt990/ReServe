@@ -186,11 +186,12 @@ function FoodRescueRouteCanvas({
       return undefined;
     }
 
-    const width = Math.max(container.clientWidth, 320);
+    const width = Math.max(container.clientWidth, 300);
     const height = Math.max(container.clientHeight, 260);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    renderer.setSize(width, height);
+    renderer.setSize(width, height, false);
     renderer.domElement.style.width = '100%';
+    renderer.domElement.style.maxWidth = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
     container.innerHTML = '';
@@ -597,7 +598,7 @@ function FoodRescueRouteCanvas({
       if (!box || !box.width || !box.height) return;
       camera.aspect = box.width / box.height;
       camera.updateProjectionMatrix();
-      renderer.setSize(box.width, box.height);
+      renderer.setSize(box.width, box.height, false);
     });
     resizeObserver.observe(container);
 
@@ -905,7 +906,7 @@ export default function RescueNetwork3D({ onRouteChange }) {
   };
 
   return (
-    <div className="bg-[#ECE9DF] dark:bg-[#0B1D15] border border-[#1B4332]/20 dark:border-[#52B788]/25 rounded-[2rem] overflow-hidden shadow-[0_18px_40px_-16px_rgba(27,67,50,0.18)] dark:shadow-2xl">
+    <div className="w-full max-w-full min-w-0 bg-[#ECE9DF] dark:bg-[#0B1D15] border border-[#1B4332]/20 dark:border-[#52B788]/25 rounded-[2rem] overflow-hidden shadow-[0_18px_40px_-16px_rgba(27,67,50,0.18)] dark:shadow-2xl">
       {/* Top Header + Low-power 2D view Toggle */}
       <div className="px-5 py-3.5 border-b border-[#1B4332]/15 dark:border-[#52B788]/20 flex flex-wrap items-center justify-between gap-2 bg-[#E4E0D4] dark:bg-[#07130E]">
         <div className="flex items-center gap-2">

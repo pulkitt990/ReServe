@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 
 const DEFAULT_AI_EXPLANATION =
@@ -10,22 +10,45 @@ export default function AIScoreBadge({
   align = 'left',
   className = '',
 }) {
-  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const rootRef = useRef(null);
+  const open = pinned || hovered;
+
+  useEffect(() => {
+    if (!pinned) return undefined;
+    const handleOutside = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) {
+        setPinned(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setPinned(false);
+        setHovered(false);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [pinned]);
 
   return (
     <div
+      ref={rootRef}
       className="relative inline-flex items-center"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
     >
       <button
         type="button"
         onClick={(e) => {
           e.stopPropagation();
-          setOpen((prev) => !prev);
+          setPinned((prev) => !prev);
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
         aria-expanded={open}
         aria-label={`${label}. ${explanation}`}
         title={explanation}

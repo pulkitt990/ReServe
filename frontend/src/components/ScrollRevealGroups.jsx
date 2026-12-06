@@ -290,7 +290,7 @@ export function ScrollCaseTrustGroup({ caseStudy }) {
                 willChange: 'transform, opacity',
               }
         }
-        className="lg:col-span-7 bg-[#ECE9DF] dark:bg-stone-800 border border-[#1B4332]/20 dark:border-[#52B788]/30 rounded-[2rem] p-6 sm:p-8 flex flex-col justify-between shadow-[0_16px_34px_-16px_rgba(27,67,50,0.16)] dark:shadow-xl"
+        className="lg:col-span-7 min-w-0 bg-[#ECE9DF] dark:bg-stone-800 border border-[#1B4332]/20 dark:border-[#52B788]/30 rounded-[2rem] p-6 sm:p-8 flex flex-col justify-between shadow-[0_16px_34px_-16px_rgba(27,67,50,0.16)] dark:shadow-xl"
       >
         <div>
           <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#1B4332] dark:text-[#52B788] mb-3">
