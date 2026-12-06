@@ -268,7 +268,7 @@ export default function DonorDashboard({
             {savings.totalMeals}
           </div>
           <p className="text-xs text-reserve-primary dark:text-[#52B788] mt-1 font-semibold">
-            Pilot + simulated session batches
+            Sample + simulated session batches
           </p>
         </div>
 
