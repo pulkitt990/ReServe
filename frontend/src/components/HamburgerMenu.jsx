@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { setThemePreference, useIsDarkMode } from '../utils/theme';
 
 export default function HamburgerMenu({
   setActivePersona,
   activePersona,
   currentUser,
+  isDemoMode = false,
   onOpenAuth,
   onSelectDemoRole,
-  onStartPresentation,
+  onResetDemo,
   onLogout,
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [showDemoOptions, setShowDemoOptions] = useState(false);
   const isDark = useIsDarkMode();
 
   useEffect(() => {
@@ -131,94 +134,152 @@ export default function HamburgerMenu({
                   </div>
                 </div>
 
-                {/* Demo Access Choices */}
+                {/* Account / Authentication Section */}
                 <div className="space-y-2.5">
                   <p className="text-xs font-bold text-[#5A6660] dark:text-stone-400 uppercase tracking-widest">
-                    Demo Access
+                    Account
                   </p>
-                  {onStartPresentation && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsOpen(false);
-                        onStartPresentation();
-                      }}
-                      className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#52B788]/40 text-left text-sm font-bold text-[#F4F2EC] shadow-sm transition-colors cursor-pointer"
-                    >
-                      <span>Start Presentation (Fresh Donor)</span>
-                      <span className="text-[#52B788]">→</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsOpen(false);
-                      onSelectDemoRole('donor');
-                    }}
-                    className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 shadow-sm border border-[#1B4332]/15 dark:border-stone-700 text-left text-sm font-semibold text-[#18241F] dark:text-white hover:border-[#2D6A4F] dark:hover:border-[#52B788] transition-colors cursor-pointer"
-                  >
-                    <span>Donor / Kitchen Demo</span>
-                    <span className="text-reserve-dark dark:text-reserve-light">→</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsOpen(false);
-                      onSelectDemoRole('ngo');
-                    }}
-                    className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 shadow-sm border border-[#1B4332]/15 dark:border-stone-700 text-left text-sm font-semibold text-[#18241F] dark:text-white hover:border-[#B45309] dark:hover:border-reserve-urgency transition-colors cursor-pointer"
-                  >
-                    <span>NGO / Shelter Demo</span>
-                    <span className="text-[#B45309] dark:text-reserve-urgency">→</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsOpen(false);
-                      onSelectDemoRole('admin');
-                    }}
-                    className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#18241F] dark:bg-white text-[#F4F2EC] dark:text-stone-900 shadow-sm text-left text-sm font-bold hover:opacity-95 transition-opacity cursor-pointer"
-                  >
-                    <span>Admin Demo</span>
-                    <span>→</span>
-                  </button>
-                </div>
-
-                {/* Active Demo Session Info */}
-                <div className="border-t border-[#1B4332]/15 dark:border-stone-800 pt-5 space-y-2.5">
-                  <p className="text-xs font-bold text-[#5A6660] dark:text-stone-400 uppercase tracking-widest">
-                    Demo Session
-                  </p>
-                  {currentUser ? (
-                    <div className="p-4 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 border border-[#1B4332]/15 dark:border-stone-700 space-y-2">
-                      <div className="text-sm font-bold text-[#18241F] dark:text-white truncate">
-                        {currentUser.organization}
+                  {currentUser && !isDemoMode ? (
+                    <div className="p-4 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 border border-[#1B4332]/15 dark:border-stone-700 space-y-3">
+                      <div>
+                        <div className="text-sm font-bold text-[#18241F] dark:text-white truncate">
+                          {currentUser.organization}
+                        </div>
+                        <div className="text-[11px] text-[#5A6660] dark:text-stone-400 truncate">
+                          {currentUser.email}
+                        </div>
+                        <div className="text-[11px] font-bold uppercase text-reserve-dark dark:text-reserve-light mt-1">
+                          Role: {currentUser.role}
+                        </div>
                       </div>
-                      <div className="text-xs font-bold uppercase text-reserve-dark dark:text-reserve-light">
-                        Role: {currentUser.role}
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleGo(currentUser.role)}
+                        className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F4F2EC] text-xs font-bold cursor-pointer"
+                      >
+                        Open {currentUser.role.toUpperCase()} Dashboard →
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
                           onLogout();
                           setIsOpen(false);
                         }}
-                        className="w-full min-h-[44px] py-2.5 rounded-lg bg-[#E4E0D4] dark:bg-stone-900 text-xs font-bold text-[#18241F] dark:text-stone-300 border border-[#1B4332]/15 dark:border-stone-700 cursor-pointer"
+                        className="w-full min-h-[44px] py-2.5 rounded-xl bg-[#E4E0D4] dark:bg-stone-900 text-xs font-bold text-[#18241F] dark:text-stone-300 border border-[#1B4332]/15 dark:border-stone-700 cursor-pointer"
                       >
-                        Exit Demo Session
+                        Sign Out
                       </button>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsOpen(false);
-                        onOpenAuth('demo', 'donor');
-                      }}
-                      className="w-full min-h-[44px] py-3 px-4 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 text-[#18241F] dark:text-white text-xs font-bold border border-[#1B4332]/15 dark:border-stone-700 cursor-pointer"
-                    >
-                      Open Demo Access Portal →
-                    </button>
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOpen(false);
+                          onOpenAuth('login', 'donor');
+                        }}
+                        className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F4F2EC] border border-[#52B788]/40 text-left text-sm font-bold transition-colors cursor-pointer"
+                      >
+                        <span>Sign In</span>
+                        <span className="text-[#52B788]">→</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOpen(false);
+                          onOpenAuth('register', 'donor');
+                        }}
+                        className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 border border-[#1B4332]/15 dark:border-stone-700 text-left text-sm font-semibold text-[#18241F] dark:text-white hover:border-[#2D6A4F] dark:hover:border-[#52B788] transition-colors cursor-pointer"
+                      >
+                        <span>Create Account</span>
+                        <span className="text-reserve-dark dark:text-reserve-light">→</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Single Menu-Accessible Demo Option */}
+                <div className="border-t border-[#1B4332]/15 dark:border-stone-800 pt-5 space-y-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowDemoOptions((prev) => !prev)}
+                    aria-expanded={showDemoOptions}
+                    className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#F5E8D0]/80 dark:bg-[#18140E] border border-[#B45309]/30 dark:border-[#E8A33D]/35 text-left text-sm font-bold text-[#18241F] dark:text-[#E8A33D] cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-[#B45309] dark:text-[#E8A33D]" />
+                      <span>Interactive Demo</span>
+                    </span>
+                    {showDemoOptions ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </button>
+
+                  {showDemoOptions && (
+                    <div className="p-3 rounded-xl bg-[#ECE9DF] dark:bg-stone-800/80 border border-[#1B4332]/15 dark:border-stone-700 space-y-2">
+                      <p className="text-[11px] text-[#5A6660] dark:text-stone-400 leading-snug">
+                        Explore simulated local data without signing in:
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOpen(false);
+                          onSelectDemoRole('donor');
+                        }}
+                        className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#F4F2EC] dark:bg-stone-900 border border-[#1B4332]/15 dark:border-stone-700 text-xs font-bold text-[#18241F] dark:text-white cursor-pointer"
+                      >
+                        <span>Donor Workspace</span>
+                        <span className="text-[#2D6A4F] dark:text-[#52B788]">→</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOpen(false);
+                          onSelectDemoRole('ngo');
+                        }}
+                        className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#F4F2EC] dark:bg-stone-900 border border-[#1B4332]/15 dark:border-stone-700 text-xs font-bold text-[#18241F] dark:text-white cursor-pointer"
+                      >
+                        <span>NGO Dispatch</span>
+                        <span className="text-[#B45309] dark:text-[#E8A33D]">→</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOpen(false);
+                          onSelectDemoRole('admin');
+                        }}
+                        className="w-full min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#F4F2EC] dark:bg-stone-900 border border-[#1B4332]/15 dark:border-stone-700 text-xs font-bold text-[#18241F] dark:text-white cursor-pointer"
+                      >
+                        <span>Admin Telemetry</span>
+                        <span>→</span>
+                      </button>
+                      {isDemoMode && onResetDemo && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onResetDemo();
+                            setIsOpen(false);
+                          }}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-[#E4E0D4] dark:bg-stone-800 border border-[#1B4332]/20 dark:border-stone-600 text-xs font-bold text-[#18241F] dark:text-stone-200 cursor-pointer"
+                        >
+                          Reset Demo Data
+                        </button>
+                      )}
+                      {isDemoMode && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onLogout();
+                            setIsOpen(false);
+                          }}
+                          className="w-full min-h-[44px] px-3.5 py-2.5 rounded-lg bg-stone-200/80 dark:bg-stone-950 text-xs font-bold text-stone-700 dark:text-stone-300 cursor-pointer"
+                        >
+                          Exit Demo Mode
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>

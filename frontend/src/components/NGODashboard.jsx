@@ -30,6 +30,7 @@ function projectCoordsToMap(lat, lon) {
 
 export default function NGODashboard({
   currentUser = null,
+  isDemoMode = false,
   notifications = [],
   listings,
   loading = false,
@@ -141,7 +142,7 @@ export default function NGODashboard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="px-2.5 py-1 rounded-full bg-[#DCECE1] dark:bg-[#1B4332] text-[#1B4332] dark:text-[#52B788] text-[10px] font-bold uppercase tracking-wider">
-            Presentation Demo • Simulated local data
+            {isDemoMode ? 'Interactive Demo • Simulated local data' : 'Verified Shelter Session'}
           </span>
           {notifications[0] && (
             <span className="text-[11px] text-[#5A6660] dark:text-stone-400 truncate max-w-xs">

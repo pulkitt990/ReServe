@@ -29,6 +29,7 @@ function formatAuditTime(rawIso) {
 export default function AdminDashboard({
   listings,
   loading = false,
+  isDemoMode = false,
   partners,
   onPartnerDecision,
   disputes,
@@ -75,25 +76,27 @@ export default function AdminDashboard({
 
   return (
     <div className="space-y-8">
-      {/* DEMO CONTROL STRIP */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#ECE9DF] dark:bg-[#0A1A14] border border-[#1B4332]/15 dark:border-stone-800 rounded-2xl px-4 py-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-2.5 py-1 rounded-full bg-[#DCECE1] dark:bg-[#1B4332] text-[#1B4332] dark:text-[#52B788] text-[10px] font-bold uppercase tracking-wider">
-            Presentation Demo • Simulated local data
-          </span>
-          <span className="text-[#5A6660] dark:text-stone-400">
-            Metrics update from local session rescue actions.
-          </span>
+      {/* DEMO CONTROL STRIP (only visible in Interactive Demo mode) */}
+      {isDemoMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#ECE9DF] dark:bg-[#0A1A14] border border-[#1B4332]/15 dark:border-stone-800 rounded-2xl px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-1 rounded-full bg-[#DCECE1] dark:bg-[#1B4332] text-[#1B4332] dark:text-[#52B788] text-[10px] font-bold uppercase tracking-wider">
+              Interactive Demo • Simulated local data
+            </span>
+            <span className="text-[#5A6660] dark:text-stone-400">
+              Metrics update from local session rescue actions.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowResetModal(true)}
+            className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#E4E0D4] dark:bg-stone-800 hover:bg-amber-100 dark:hover:bg-[#E8A33D]/20 border border-[#1B4332]/20 dark:border-[#E8A33D]/40 text-[#18241F] dark:text-[#E8A33D] font-bold text-xs transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset Demo Data
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setShowResetModal(true)}
-          className="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#E4E0D4] dark:bg-stone-800 hover:bg-amber-100 dark:hover:bg-[#E8A33D]/20 border border-[#1B4332]/20 dark:border-[#E8A33D]/40 text-[#18241F] dark:text-[#E8A33D] font-bold text-xs transition-colors cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Reset Demo Data
-        </button>
-      </div>
+      )}
 
       {showResetModal && (
         <div
@@ -540,7 +543,7 @@ export default function AdminDashboard({
             </p>
           </div>
           <span className="text-[11px] px-3 py-1 rounded-full bg-[#DCECE1] dark:bg-[#1B4332] text-[#1B4332] dark:text-[#52B788] font-bold">
-            Presentation Demo • Simulated local data
+            {isDemoMode ? 'Interactive Demo • Simulated local data' : 'Audit Log • Authenticated'}
           </span>
         </div>
 

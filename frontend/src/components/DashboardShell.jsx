@@ -50,8 +50,10 @@ export default function DashboardShell({
   persona,
   setActivePersona,
   currentUser,
+  isDemoMode = false,
   onOpenAuth,
   onEnterDemoRole,
+  onLogout,
   title,
   subtitle,
   actionSlot,
@@ -75,15 +77,10 @@ export default function DashboardShell({
               </div>
               <div className="bg-[#E4E0D4] dark:bg-stone-800/90 border border-[#1B4332]/15 dark:border-stone-700 rounded-2xl p-3.5 shadow-sm">
                 <div className="font-display font-bold text-sm text-[#1B4332] dark:text-white truncate">
-                  {currentUser?.organization ||
-                    (persona === 'donor'
-                      ? 'Green Fork Bistro & Cafe'
-                      : persona === 'ngo'
-                      ? 'Hope Haven Shelter & Kitchen'
-                      : 'ReServe Network Ops')}
+                  {currentUser?.organization || 'ReServe Partner'}
                 </div>
                 <div className="text-[11px] text-[#495750] dark:text-stone-400 mt-0.5 truncate">
-                  {currentUser?.email || `demo-${persona}@reserve.local`}
+                  {currentUser?.email || 'Authenticated Session'}
                 </div>
               </div>
             </div>
@@ -108,44 +105,48 @@ export default function DashboardShell({
               })}
             </nav>
 
-            <div className="space-y-2 pt-4 border-t border-[#1B4332]/15 dark:border-stone-800">
-              <div className="p-3 rounded-xl bg-[#F5E8D0]/70 dark:bg-[#18140E] border border-[#B45309]/25 dark:border-[#E8A33D]/30 space-y-2">
-                <div className="text-[10px] font-bold uppercase tracking-widest text-[#B45309] dark:text-[#E8A33D]">
-                  Presentation Demo Mode
-                </div>
-                <div className="space-y-1.5">
-                  {[
-                    { id: 'donor', label: 'Donor / Kitchen Demo' },
-                    { id: 'ngo', label: 'NGO / Shelter Demo' },
-                    { id: 'admin', label: 'Admin Demo' },
-                  ].map((demoRole) => (
-                    <button
-                      key={demoRole.id}
-                      type="button"
-                      onClick={() => onEnterDemoRole(demoRole.id)}
-                      className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
-                        persona === demoRole.id
-                          ? 'bg-[#1B4332] text-[#F4F2EC] border-[#2D6A4F] dark:border-[#52B788]'
-                          : 'bg-[#F4F2EC] dark:bg-[#0A1A14] text-[#18241F] dark:text-stone-200 border-[#1B4332]/15 dark:border-stone-700 hover:border-[#2D6A4F] dark:hover:border-[#52B788]'
-                      }`}
-                    >
-                      <span>{demoRole.label}</span>
-                      {persona === demoRole.id && <span className="w-1.5 h-1.5 rounded-full bg-[#52B788]" />}
-                    </button>
-                  ))}
+            {isDemoMode && (
+              <div className="space-y-2 pt-4 border-t border-[#1B4332]/15 dark:border-stone-800">
+                <div className="p-3 rounded-xl bg-[#F5E8D0]/70 dark:bg-[#18140E] border border-[#B45309]/25 dark:border-[#E8A33D]/30 space-y-2">
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-[#B45309] dark:text-[#E8A33D]">
+                    Interactive Demo Switcher
+                  </div>
+                  <div className="space-y-1.5">
+                    {[
+                      { id: 'donor', label: 'Donor Workspace' },
+                      { id: 'ngo', label: 'NGO Dispatch' },
+                      { id: 'admin', label: 'Admin Telemetry' },
+                    ].map((demoRole) => (
+                      <button
+                        key={demoRole.id}
+                        type="button"
+                        onClick={() => onEnterDemoRole(demoRole.id)}
+                        className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                          persona === demoRole.id
+                            ? 'bg-[#1B4332] text-[#F4F2EC] border-[#2D6A4F] dark:border-[#52B788]'
+                            : 'bg-[#F4F2EC] dark:bg-[#0A1A14] text-[#18241F] dark:text-stone-200 border-[#1B4332]/15 dark:border-stone-700 hover:border-[#2D6A4F] dark:hover:border-[#52B788]'
+                        }`}
+                      >
+                        <span>{demoRole.label}</span>
+                        {persona === demoRole.id && <span className="w-1.5 h-1.5 rounded-full bg-[#52B788]" />}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           <div className="pt-4 border-t border-[#1B4332]/15 dark:border-stone-800 space-y-2">
-            <button
-              type="button"
-              onClick={() => onOpenAuth('demo', persona)}
-              className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#2D6A4F] dark:border-[#52B788]/40 text-[#F4F2EC] text-xs font-bold cursor-pointer"
-            >
-              Demo Access Options
-            </button>
+            {onLogout && (
+              <button
+                type="button"
+                onClick={onLogout}
+                className="w-full min-h-[44px] py-2.5 px-3 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#2D6A4F] dark:border-[#52B788]/40 text-[#F4F2EC] text-xs font-bold cursor-pointer"
+              >
+                {isDemoMode ? 'Exit Demo Mode' : 'Sign Out'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setActivePersona('landing')}
@@ -169,7 +170,7 @@ export default function DashboardShell({
 
             <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#DCECE1] dark:bg-[#0A1A14] border border-[#2D6A4F]/30 dark:border-[#52B788]/35 text-[11px] font-bold text-[#1B4332] dark:text-[#74C69D]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#52B788]" />
-              Presentation Demo • Simulated local data
+              {isDemoMode ? 'Interactive Demo • Simulated local data' : 'Authenticated Workspace'}
             </span>
           </div>
 
@@ -188,7 +189,9 @@ export default function DashboardShell({
           {children}
 
           <footer className="mt-12 pt-5 border-t border-[#1B4332]/15 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5A6660] dark:text-stone-400">
-            <span>Presentation Demo • Simulated local data</span>
+            <span>
+              {isDemoMode ? 'Interactive Demo • Simulated local data' : 'ReServe Food Rescue Network'}
+            </span>
             <span className="font-semibold text-[#1B4332] dark:text-[#52B788]">ReServe Surplus Rescue</span>
           </footer>
         </div>
@@ -226,11 +229,11 @@ export default function DashboardShell({
 
           <button
             type="button"
-            onClick={() => onOpenAuth('demo', persona)}
+            onClick={() => (isDemoMode && onLogout ? onLogout() : onOpenAuth('login', persona))}
             className="flex flex-col items-center justify-center min-h-[52px] rounded-xl text-[10px] font-bold text-[#3E4C45] dark:text-stone-300 cursor-pointer"
           >
             <User className="w-4 h-4 mb-1 text-[#B45309] dark:text-reserve-urgency" />
-            Demo
+            {isDemoMode ? 'Exit' : 'Account'}
           </button>
         </div>
       </nav>

@@ -6,15 +6,24 @@ import DashboardShell from './components/DashboardShell';
 import CreateListingModal from './components/CreateListingModal';
 import HamburgerMenu from './components/HamburgerMenu';
 import {
+  createSampleListings,
   createSampleForecasts,
   ACTIVE_DONOR_PROFILE,
   PARTNER_NGOS,
   defaultStorageForFoodType,
   defaultPackagingForFoodType,
 } from './data/mockReServeData';
+import { INITIAL_PENDING_PARTNERS, INITIAL_DISPUTES } from './data/adminMockData';
 import { evaluateMatchForNGO, formatCountdownParts } from './utils/matching';
 import {
+  apiFetch,
+  clearAuthSession,
+  getStoredToken,
+  getStoredUser,
+} from './utils/api';
+import {
   DEMO_USERS,
+  createInitialDemoState,
   loadDemoState,
   saveDemoState,
   resetDemoState,
@@ -24,6 +33,16 @@ const AuthPage = lazy(() => import('./components/AuthPage'));
 const DonorDashboard = lazy(() => import('./components/DonorDashboard'));
 const NGODashboard = lazy(() => import('./components/NGODashboard'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+
+const INITIAL_NOTIFICATIONS = [
+  {
+    id: 'notif-1',
+    type: 'urgent',
+    title: 'Urgent perishability alert',
+    message: 'Dal Tadka, Rice & Phulkas (45 meals) expires soon.',
+    time: 'Just now',
+  },
+];
 
 function ViewLoader() {
   return (
@@ -43,7 +62,7 @@ function buildActivityItems(prevState, type, title, message, auditAction = null,
     ? [
         {
           id: `audit-${Date.now()}-${Math.random().toString(16).slice(2, 5)}`,
-          actor_email: prevState.currentUser?.email || 'demo@reserve.local',
+          actor_email: prevState.currentUser?.email || 'system@reserve.local',
           actor_role: prevState.currentUser?.role || 'partner',
           action: auditAction,
           target_type: 'workflow',
@@ -59,29 +78,48 @@ function buildActivityItems(prevState, type, title, message, auditAction = null,
 }
 
 function App() {
-  const [demoState, setDemoState] = useState(() => loadDemoState());
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [activePersonaState, setActivePersonaState] = useState('landing');
+  const [hasVisitedDashboard, setHasVisitedDashboard] = useState(false);
+  const [currentUser, setCurrentUser] = useState(() => {
+    const u = getStoredUser();
+    return u && !u.isDemo ? u : null;
+  });
+
+  // Live / authenticated workspace state
+  const [listings, setListings] = useState(() => createSampleListings(Date.now()));
+  const [forecasts, setForecasts] = useState(() => createSampleForecasts(Date.now()));
+  const [ngoTotalCapacity, setNgoTotalCapacity] = useState(150);
+  const [partners, setPartners] = useState(INITIAL_PENDING_PARTNERS);
+  const [disputes, setDisputes] = useState(INITIAL_DISPUTES);
+  const [notifications, setNotifications] = useState(INITIAL_NOTIFICATIONS);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  // Isolated Demo Mode state (strictly activated from Menu -> Interactive Demo)
+  const [demoState, setDemoState] = useState(() => createInitialDemoState());
+
   const [showDemo, setShowDemo] = useState(false);
-  const [authConfig, setAuthConfig] = useState({ mode: 'demo', role: 'donor', nonce: 0 });
+  const [authConfig, setAuthConfig] = useState({ mode: 'login', role: 'donor', nonce: 0 });
   const [forecastLoading, setForecastLoading] = useState(false);
   const [notification, setNotification] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  const {
-    activePersona,
-    hasVisitedDashboard,
-    currentUser,
-    ngoTotalCapacity,
-    listings,
-    forecasts,
-    partners,
-    disputes,
-    notifications,
-    auditLogs,
-  } = demoState;
+  const activePersona = isDemoMode ? demoState.activePersona : activePersonaState;
+  const activeUser = isDemoMode ? demoState.currentUser : currentUser;
+  const activeListings = isDemoMode ? demoState.listings : listings;
+  const activeForecasts = isDemoMode ? demoState.forecasts : forecasts;
+  const activeNgoCapacity = isDemoMode ? demoState.ngoTotalCapacity : ngoTotalCapacity;
+  const activePartners = isDemoMode ? demoState.partners : partners;
+  const activeDisputes = isDemoMode ? demoState.disputes : disputes;
+  const activeNotifications = isDemoMode ? demoState.notifications : notifications;
+  const activeAuditLogs = isDemoMode ? demoState.auditLogs : auditLogs;
 
   useEffect(() => {
-    saveDemoState(demoState);
-  }, [demoState]);
+    if (isDemoMode) {
+      saveDemoState(demoState);
+    }
+  }, [isDemoMode, demoState]);
 
   useEffect(() => {
     if (!notification) return;
@@ -89,12 +127,97 @@ function App() {
     return () => clearTimeout(timer);
   }, [notification]);
 
-  // Real-time countdown decrement every 60s across open, allocated, and in-transit batches
+  // Verify stored JWT session against backend when available
+  useEffect(() => {
+    const token = getStoredToken();
+    if (!token) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await apiFetch('/api/v1/auth/me', { timeoutMs: 4000 });
+        if (!active) return;
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.includes('application/json')) {
+          const data = await res.json();
+          setCurrentUser({
+            id: data.id,
+            role: data.role,
+            name: data.full_name || data.organization_name || data.email,
+            organization: data.organization_name || data.full_name || data.email,
+            email: data.email,
+            donorId: data.donor_id || null,
+            ngoId: data.ngo_id || null,
+            registrationNumber: data.registration_number || null,
+            verified: Boolean(data.verified),
+            totalCapacityMeals: data.total_capacity_meals || null,
+            currentCapacityMeals: data.current_capacity_meals || null,
+            authProvider: data.auth_provider || 'email',
+            isDemo: false,
+          });
+        } else if (res.status === 401) {
+          clearAuthSession();
+          setCurrentUser(null);
+        }
+      } catch {
+        // Backend offline; retain explicit error feedback on next auth/write action
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const fetchLiveListings = useCallback(async () => {
+    if (!getStoredToken()) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch('/api/v1/listings/', { timeoutMs: 4500 });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setListings(data);
+        }
+      }
+    } catch {
+      // Keep current listings if offline
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const fetchLiveAuditLogs = useCallback(async () => {
+    if (!getStoredToken()) return;
+    try {
+      const res = await apiFetch('/api/v1/admin/audit-logs?limit=25', { timeoutMs: 4500 });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && ct.includes('application/json')) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setAuditLogs(data);
+        }
+      }
+    } catch {
+      // Keep local audit list if unreachable
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isDemoMode || !currentUser) return undefined;
+    const id = setTimeout(() => {
+      fetchLiveListings();
+      if (currentUser.role === 'admin') {
+        fetchLiveAuditLogs();
+      }
+    }, 0);
+    return () => clearTimeout(id);
+  }, [isDemoMode, currentUser, fetchLiveListings, fetchLiveAuditLogs]);
+
+  // Countdown tick across open, allocated, and in-transit items
   useEffect(() => {
     const interval = setInterval(() => {
-      setDemoState((prev) => ({
-        ...prev,
-        listings: prev.listings.map((item) => {
+      const tickMap = (list) =>
+        list.map((item) => {
           if (
             item.status !== 'open' &&
             item.status !== 'allocated' &&
@@ -109,152 +232,146 @@ function App() {
             is_expired: nextMins <= 0,
             status: nextMins <= 0 && item.status === 'open' ? 'expired' : item.status,
           };
-        }),
-      }));
+        });
+
+      if (isDemoMode) {
+        setDemoState((prev) => ({ ...prev, listings: tickMap(prev.listings) }));
+      } else {
+        setListings((prev) => tickMap(prev));
+      }
     }, 60000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isDemoMode]);
 
-  const handleOpenAuth = useCallback((mode = 'demo', role = 'donor') => {
+  const handleOpenAuth = useCallback((mode = 'login', role = 'donor') => {
+    setIsDemoMode(false);
     setAuthConfig({ mode, role, nonce: Date.now() });
-    setDemoState((prev) => ({
-      ...prev,
-      hasVisitedDashboard: true,
-      activePersona: 'auth',
-    }));
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
-
-  const selectDemoRole = useCallback((role) => {
-    const targetRole = role === 'ngo' || role === 'admin' ? role : 'donor';
-    const profile = { ...DEMO_USERS[targetRole] };
-    setDemoState((prev) => {
-      const activity = buildActivityItems(
-        { ...prev, currentUser: profile },
-        'auth',
-        `${targetRole.toUpperCase()} Demo Active`,
-        `Opened ${profile.organization} (${targetRole.toUpperCase()} Presentation Demo).`,
-        'demo_role_selected',
-        targetRole
-      );
-      return {
-        ...prev,
-        currentUser: profile,
-        activePersona: targetRole,
-        hasVisitedDashboard: true,
-        ...activity,
-      };
-    });
-    setNotification(`Opened ${profile.organization} (${targetRole.toUpperCase()} Demo).`);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
-
-  const handleCustomDemoEntry = useCallback((userProfile) => {
-    const targetRole = userProfile.role === 'ngo' || userProfile.role === 'admin' ? userProfile.role : 'donor';
-    setDemoState((prev) => {
-      const nextPartners =
-        targetRole === 'donor' || targetRole === 'ngo'
-          ? [
-              {
-                id: userProfile.ngoId || userProfile.donorId || `p-demo-${Date.now()}`,
-                name: userProfile.organization,
-                orgType: targetRole === 'ngo' ? 'NGO' : 'Donor',
-                registrationId: userProfile.registrationNumber || 'DEMO-PARTNER',
-                address: 'Local Presentation Sandbox',
-                capacityMeals: targetRole === 'ngo' ? 150 : 60,
-                coldStorage: targetRole === 'ngo',
-                status: 'approved',
-                submittedAt: 'Just now',
-              },
-              ...prev.partners,
-            ]
-          : prev.partners;
-      const activity = buildActivityItems(
-        { ...prev, currentUser: userProfile },
-        'auth',
-        `Custom ${targetRole.toUpperCase()} Demo`,
-        `Entered demo workspace as ${userProfile.organization}.`,
-        'custom_demo_entry',
-        userProfile.id
-      );
-      return {
-        ...prev,
-        currentUser: userProfile,
-        partners: nextPartners,
-        activePersona: targetRole,
-        hasVisitedDashboard: true,
-        ...activity,
-      };
-    });
-    setNotification(`Signed into local demo as ${userProfile.organization} (${targetRole.toUpperCase()}).`);
+    setHasVisitedDashboard(true);
+    setActivePersonaState('auth');
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
   const setActivePersona = useCallback(
     (persona) => {
-      if (persona === 'landing' || persona === 'auth') {
+      if (isDemoMode) {
+        if (persona === 'landing') {
+          setDemoState((prev) => ({ ...prev, activePersona: 'landing' }));
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          return;
+        }
+        if (persona === 'auth') {
+          handleOpenAuth('login', 'donor');
+          return;
+        }
         setDemoState((prev) => ({
           ...prev,
-          hasVisitedDashboard: persona === 'auth' ? true : prev.hasVisitedDashboard,
           activePersona: persona,
+          hasVisitedDashboard: true,
         }));
         window.scrollTo({ top: 0, behavior: 'instant' });
         return;
       }
 
-      if (persona === 'admin' && currentUser?.role !== 'admin') {
-        selectDemoRole('admin');
+      if (persona === 'landing' || persona === 'auth') {
+        if (persona === 'auth') setHasVisitedDashboard(true);
+        setActivePersonaState(persona);
+        window.scrollTo({ top: 0, behavior: 'instant' });
         return;
       }
 
-      if ((persona === 'donor' || persona === 'ngo') && currentUser?.role !== persona) {
-        selectDemoRole(persona);
+      // Strict RBAC enforcement in real authentication mode
+      if (!currentUser) {
+        setNotification(`Please sign in to access ${persona.toUpperCase()} workspace.`);
+        handleOpenAuth('login', persona);
         return;
       }
 
-      setDemoState((prev) => ({
-        ...prev,
-        hasVisitedDashboard: true,
-        activePersona: persona,
-      }));
+      if (persona === 'admin' && currentUser.role !== 'admin') {
+        setNotification('Administrator credentials required to open Admin Telemetry.');
+        handleOpenAuth('login', 'admin');
+        return;
+      }
+
+      if (
+        (persona === 'donor' || persona === 'ngo') &&
+        currentUser.role !== 'admin' &&
+        currentUser.role !== persona
+      ) {
+        setNotification(`Signed in as ${currentUser.role.toUpperCase()}. Sign in with a ${persona.toUpperCase()} account to switch.`);
+        handleOpenAuth('login', persona);
+        return;
+      }
+
+      setHasVisitedDashboard(true);
+      setActivePersonaState(persona);
       window.scrollTo({ top: 0, behavior: 'instant' });
     },
-    [currentUser, selectDemoRole]
+    [isDemoMode, currentUser, handleOpenAuth]
   );
 
-  const handleLogout = useCallback(() => {
-    setDemoState((prev) => {
-      const activity = buildActivityItems(
-        prev,
+  const selectDemoRole = useCallback((role) => {
+    const targetRole = role === 'ngo' || role === 'admin' ? role : 'donor';
+    const loaded = loadDemoState();
+    const profile = { ...DEMO_USERS[targetRole] };
+    const nextState = {
+      ...loaded,
+      currentUser: profile,
+      activePersona: targetRole,
+      hasVisitedDashboard: true,
+      ...buildActivityItems(
+        { ...loaded, currentUser: profile },
         'auth',
-        'Demo session exited',
-        'Returned to public ReServe presentation landing view.',
-        'demo_session_exit',
-        'session'
-      );
-      return {
-        ...prev,
-        currentUser: null,
-        activePersona: 'landing',
-        ...activity,
-      };
-    });
-    setNotification('Exited demo workspace. Select any role to resume.');
+        `${targetRole.toUpperCase()} Interactive Demo`,
+        `Opened ${profile.organization} (${targetRole.toUpperCase()} sandbox).`,
+        'demo_role_selected',
+        targetRole
+      ),
+    };
+    setDemoState(nextState);
+    setIsDemoMode(true);
+    setHasVisitedDashboard(true);
+    setNotification(`Entered Interactive Demo as ${profile.organization} (${targetRole.toUpperCase()}).`);
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
-  const handleResetDemo = useCallback((preserveRole = 'admin') => {
-    const fresh = resetDemoState(preserveRole);
-    setDemoState(preserveRole ? fresh : { ...fresh, hasVisitedDashboard: true });
-    setNotification('Demo data restored to initial presentation state.');
-  }, []);
+  const handleAuthSuccess = (userProfile, { isNewSignup = false } = {}) => {
+    setIsDemoMode(false);
+    setCurrentUser(userProfile);
+    setHasVisitedDashboard(true);
+    setActivePersonaState(userProfile.role);
+    setNotification(
+      isNewSignup
+        ? `Account created! Welcome, ${userProfile.organization}.`
+        : `Signed in as ${userProfile.organization} (${userProfile.role.toUpperCase()}).`
+    );
+    fetchLiveListings();
+    if (userProfile.role === 'admin') {
+      fetchLiveAuditLogs();
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
 
-  const handleStartPresentation = useCallback(() => {
-    const fresh = resetDemoState('donor');
+  const handleLogout = useCallback(() => {
+    if (isDemoMode) {
+      setIsDemoMode(false);
+      setActivePersonaState('landing');
+      setNotification('Exited Interactive Demo mode.');
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      return;
+    }
+    clearAuthSession();
+    setCurrentUser(null);
+    setActivePersonaState('landing');
+    setNotification('Signed out cleanly.');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [isDemoMode]);
+
+  const handleResetDemo = useCallback(() => {
+    const currentRole = demoState.currentUser?.role || 'donor';
+    const fresh = resetDemoState(currentRole);
     setDemoState(fresh);
-    setNotification('Presentation started — clean sample data loaded in Donor Demo.');
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+    setNotification('Demo data restored to initial presentation state.');
+  }, [demoState.currentUser]);
 
   const handleGenerateForecast = async () => {
     setForecastLoading(true);
@@ -270,7 +387,11 @@ function App() {
           estimated_savings_usd: Math.round(meals * ACTIVE_DONOR_PROFILE.avg_meal_value_usd),
         };
       });
-      setDemoState((prev) => ({ ...prev, forecasts: refreshed }));
+      if (isDemoMode) {
+        setDemoState((prev) => ({ ...prev, forecasts: refreshed }));
+      } else {
+        setForecasts(refreshed);
+      }
       setNotification('AI Forecast • Simulated Model Output updated across 7 days.');
     } finally {
       setForecastLoading(false);
@@ -284,19 +405,15 @@ function App() {
     const prepTime = new Date(now.getTime() - prepHours * 3600000);
     const expiryTime = new Date(now.getTime() + expiryHours * 3600000);
     const handoverCode = `RS-${Math.floor(1000 + Math.random() * 9000)}`;
-
     const orgName =
-      currentUser?.role === 'donor' ? currentUser.organization : ACTIVE_DONOR_PROFILE.name;
+      activeUser?.role === 'donor' ? activeUser.organization : ACTIVE_DONOR_PROFILE.name;
 
     const resolvedStorage =
       input.storage_temp || defaultStorageForFoodType(input.food_type);
     const resolvedPackaging =
       input.packaging_condition || defaultPackagingForFoodType(input.food_type);
 
-    const localCreated = {
-      id: `local-${Date.now()}`,
-      donor_id: currentUser?.donorId || ACTIVE_DONOR_PROFILE.id,
-      donor_name: orgName,
+    const payload = {
       title: input.title,
       food_type: input.food_type,
       quantity_meals: Number(input.quantity_meals),
@@ -312,27 +429,62 @@ function App() {
       packaging_condition: resolvedPackaging,
       handover_code: handoverCode,
       pickup_notes: input.pickup_notes || 'Check in at kitchen service counter.',
+    };
+
+    if (!isDemoMode && getStoredToken()) {
+      try {
+        const res = await apiFetch('/api/v1/listings/', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.includes('application/json')) {
+          const created = await res.json();
+          setListings((prev) => [created, ...prev]);
+          setNotification(`Posted "${created.title}" (${created.quantity_meals} meals).`);
+          return created;
+        }
+      } catch {
+        // Fallback to local state if API unreachable
+      }
+    }
+
+    const localCreated = {
+      id: `local-${Date.now()}`,
+      donor_id: activeUser?.donorId || ACTIVE_DONOR_PROFILE.id,
+      donor_name: orgName,
+      ...payload,
       status: 'open',
       minutes_to_expiry: Math.round(expiryHours * 60),
       is_expired: false,
       handling_note: `${resolvedStorage} • ${resolvedPackaging}`,
     };
 
-    setDemoState((prev) => {
-      const activity = buildActivityItems(
-        prev,
-        'listing',
-        'Surplus batch broadcast',
-        `${orgName} listed ${localCreated.quantity_meals} meals (${localCreated.title}).`,
-        'listing_created',
-        localCreated.id
-      );
-      return {
+    if (isDemoMode) {
+      setDemoState((prev) => {
+        const activity = buildActivityItems(
+          prev,
+          'listing',
+          'Surplus batch broadcast',
+          `${orgName} listed ${localCreated.quantity_meals} meals (${localCreated.title}).`,
+          'listing_created',
+          localCreated.id
+        );
+        return { ...prev, listings: [localCreated, ...prev.listings], ...activity };
+      });
+    } else {
+      setListings((prev) => [localCreated, ...prev]);
+      setNotifications((prev) => [
+        {
+          id: `notif-${Date.now()}`,
+          type: 'listing',
+          title: 'Surplus batch broadcast',
+          message: `${orgName} listed ${localCreated.quantity_meals} meals (${localCreated.title}).`,
+          time: 'Just now',
+        },
         ...prev,
-        listings: [localCreated, ...prev.listings],
-        ...activity,
-      };
-    });
+      ]);
+    }
     setNotification(`Posted "${localCreated.title}" (${localCreated.quantity_meals} meals) to Active Listings.`);
     return localCreated;
   };
@@ -342,7 +494,7 @@ function App() {
     ngoOverride = null,
     { dispatchImmediately = false } = {}
   ) => {
-    const targetListing = listings.find((l) => l.id === listingId);
+    const targetListing = activeListings.find((l) => l.id === listingId);
     if (!targetListing) return;
 
     const candidatesPool = ngoOverride ? [ngoOverride, ...PARTNER_NGOS] : PARTNER_NGOS;
@@ -353,9 +505,9 @@ function App() {
           ngoOverride && ngo.id === ngoOverride.id
             ? ngoOverride.total_capacity_meals
             : ngo.id === 'ngo-hope-haven'
-            ? ngoTotalCapacity
+            ? activeNgoCapacity
             : ngo.total_capacity_meals;
-        const usedMeals = listings
+        const usedMeals = activeListings
           .filter(
             (l) =>
               (l.status === 'allocated' || l.status === 'in_transit') &&
@@ -392,38 +544,49 @@ function App() {
     const best = evaluated[0];
     const nextStatus = dispatchImmediately ? 'in_transit' : 'allocated';
 
-    setDemoState((prev) => {
-      const activity = buildActivityItems(
-        prev,
-        'match',
-        dispatchImmediately ? 'Nearest NGO dispatched' : 'AI route matched',
-        `${targetListing.title} -> ${best.ngo.name} (${best.match.matchPercent}%). ${best.match.explainableSummary}`,
-        dispatchImmediately ? 'listing_dispatched' : 'listing_allocated',
-        listingId
+    if (!isDemoMode && getStoredToken()) {
+      try {
+        await apiFetch(`/api/v1/allocation/allocate/${listingId}`, { method: 'POST' });
+      } catch {
+        // Local update applies below
+      }
+    }
+
+    const mapAllocated = (list) =>
+      list.map((item) =>
+        item.id === listingId
+          ? {
+              ...item,
+              status: nextStatus,
+              allocated_ngo_id: best.ngo.id,
+              allocated_ngo_name: best.ngo.name,
+              allocation_score: best.match.matchPercent,
+              allocation_factors: {
+                urgency: best.match.urgencyScore,
+                proximity: best.match.proximityScore,
+                capacity: best.match.capacityScore,
+                marginMin: best.match.marginMin,
+              },
+              allocation_explanation: best.match.explainableSummary,
+            }
+          : item
       );
-      return {
-        ...prev,
-        listings: prev.listings.map((item) =>
-          item.id === listingId
-            ? {
-                ...item,
-                status: nextStatus,
-                allocated_ngo_id: best.ngo.id,
-                allocated_ngo_name: best.ngo.name,
-                allocation_score: best.match.matchPercent,
-                allocation_factors: {
-                  urgency: best.match.urgencyScore,
-                  proximity: best.match.proximityScore,
-                  capacity: best.match.capacityScore,
-                  marginMin: best.match.marginMin,
-                },
-                allocation_explanation: best.match.explainableSummary,
-              }
-            : item
-        ),
-        ...activity,
-      };
-    });
+
+    if (isDemoMode) {
+      setDemoState((prev) => {
+        const activity = buildActivityItems(
+          prev,
+          'match',
+          dispatchImmediately ? 'Nearest NGO dispatched' : 'AI route matched',
+          `${targetListing.title} -> ${best.ngo.name} (${best.match.matchPercent}%). ${best.match.explainableSummary}`,
+          dispatchImmediately ? 'listing_dispatched' : 'listing_allocated',
+          listingId
+        );
+        return { ...prev, listings: mapAllocated(prev.listings), ...activity };
+      });
+    } else {
+      setListings(mapAllocated);
+    }
 
     setNotification(
       dispatchImmediately
@@ -433,7 +596,7 @@ function App() {
   };
 
   const handleUpdateStatus = async (listingId, newStatus, { handoverCode } = {}) => {
-    const targetListing = listings.find((l) => l.id === listingId);
+    const targetListing = activeListings.find((l) => l.id === listingId);
     if (
       handoverCode &&
       targetListing?.handover_code &&
@@ -443,29 +606,50 @@ function App() {
       return false;
     }
 
-    setDemoState((prev) => {
-      const activity = buildActivityItems(
-        prev,
-        'pickup',
-        newStatus === 'in_transit' ? 'Pickup dispatched' : 'Handover verified',
-        `Updated ${targetListing?.title || listingId} to ${newStatus.replace('_', ' ')}.`,
-        'listing_status_updated',
-        listingId
+    if (!isDemoMode && getStoredToken()) {
+      try {
+        const res = await apiFetch(`/api/v1/listings/${listingId}/status`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: newStatus, handover_code: handoverCode || undefined }),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.includes('application/json')) {
+          const updated = await res.json();
+          setListings((prev) => prev.map((l) => (l.id === listingId ? { ...l, ...updated } : l)));
+          setNotification(`Updated "${targetListing?.title || 'batch'}" to ${newStatus.replace('_', ' ')}.`);
+          return true;
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+
+    const mapStatus = (list) =>
+      list.map((l) =>
+        l.id === listingId
+          ? {
+              ...l,
+              status: newStatus,
+              pickup_duration_min: newStatus === 'picked_up' ? 11 : l.pickup_duration_min,
+            }
+          : l
       );
-      return {
-        ...prev,
-        listings: prev.listings.map((l) =>
-          l.id === listingId
-            ? {
-                ...l,
-                status: newStatus,
-                pickup_duration_min: newStatus === 'picked_up' ? 11 : l.pickup_duration_min,
-              }
-            : l
-        ),
-        ...activity,
-      };
-    });
+
+    if (isDemoMode) {
+      setDemoState((prev) => {
+        const activity = buildActivityItems(
+          prev,
+          'pickup',
+          newStatus === 'in_transit' ? 'Pickup dispatched' : 'Handover verified',
+          `Updated ${targetListing?.title || listingId} to ${newStatus.replace('_', ' ')}.`,
+          'listing_status_updated',
+          listingId
+        );
+        return { ...prev, listings: mapStatus(prev.listings), ...activity };
+      });
+    } else {
+      setListings(mapStatus);
+    }
 
     setNotification(
       newStatus === 'picked_up'
@@ -478,62 +662,102 @@ function App() {
   };
 
   const handlePartnerDecision = async (partnerId, newStatus) => {
-    const partnerObj = partners.find((p) => p.id === partnerId);
-    setDemoState((prev) => {
-      const activity = buildActivityItems(
-        prev,
-        'admin',
-        `Partner ${newStatus}`,
-        `Admin marked ${partnerObj?.name || partnerId} as ${newStatus}.`,
-        `partner_${newStatus}`,
-        partnerId
-      );
-      return {
-        ...prev,
-        partners: prev.partners.map((p) => (p.id === partnerId ? { ...p, status: newStatus } : p)),
-        ...activity,
-      };
-    });
+    const partnerObj = activePartners.find((p) => p.id === partnerId);
+    if (!isDemoMode && getStoredToken()) {
+      try {
+        await apiFetch(`/api/v1/admin/partners/${partnerId}/decision`, {
+          method: 'POST',
+          body: JSON.stringify({ decision: newStatus === 'approved' ? 'approved' : 'rejected' }),
+        });
+        fetchLiveAuditLogs();
+      } catch {
+        // Local update continues cleanly
+      }
+    }
+
+    if (isDemoMode) {
+      setDemoState((prev) => {
+        const activity = buildActivityItems(
+          prev,
+          'admin',
+          `Partner ${newStatus}`,
+          `Admin marked ${partnerObj?.name || partnerId} as ${newStatus}.`,
+          `partner_${newStatus}`,
+          partnerId
+        );
+        return {
+          ...prev,
+          partners: prev.partners.map((p) => (p.id === partnerId ? { ...p, status: newStatus } : p)),
+          ...activity,
+        };
+      });
+    } else {
+      setPartners((prev) => prev.map((p) => (p.id === partnerId ? { ...p, status: newStatus } : p)));
+    }
     setNotification(`${partnerObj?.name || 'Partner'} marked as ${newStatus.toUpperCase()}.`);
   };
 
   const handleUpdateDispute = async (disputeId, newStatus) => {
-    const disputeObj = disputes.find((d) => d.id === disputeId);
-    setDemoState((prev) => {
-      const activity = buildActivityItems(
-        prev,
-        'admin',
-        `Dispute ${newStatus}`,
-        `Updated ${disputeObj?.title || disputeId} -> ${newStatus}.`,
-        'dispute_updated',
-        disputeId
-      );
-      return {
-        ...prev,
-        disputes: prev.disputes.map((d) => (d.id === disputeId ? { ...d, status: newStatus } : d)),
-        ...activity,
-      };
-    });
+    const disputeObj = activeDisputes.find((d) => d.id === disputeId);
+    if (!isDemoMode && getStoredToken()) {
+      try {
+        await apiFetch(`/api/v1/admin/disputes/${disputeId}/status`, {
+          method: 'POST',
+          body: JSON.stringify({ status: newStatus, title: disputeObj?.title }),
+        });
+        fetchLiveAuditLogs();
+      } catch {
+        // Local update continues cleanly
+      }
+    }
+
+    if (isDemoMode) {
+      setDemoState((prev) => {
+        const activity = buildActivityItems(
+          prev,
+          'admin',
+          `Dispute ${newStatus}`,
+          `Updated ${disputeObj?.title || disputeId} -> ${newStatus}.`,
+          'dispute_updated',
+          disputeId
+        );
+        return {
+          ...prev,
+          disputes: prev.disputes.map((d) => (d.id === disputeId ? { ...d, status: newStatus } : d)),
+          ...activity,
+        };
+      });
+    } else {
+      setDisputes((prev) => prev.map((d) => (d.id === disputeId ? { ...d, status: newStatus } : d)));
+    }
     setNotification(`Dispute ${disputeId} marked as ${newStatus.toUpperCase()}.`);
   };
 
-  const handleNgoCapacityChange = useCallback((nextVal) => {
-    setDemoState((prev) => ({
-      ...prev,
-      ngoTotalCapacity:
-        typeof nextVal === 'function' ? nextVal(prev.ngoTotalCapacity) : nextVal,
-    }));
-  }, []);
+  const handleNgoCapacityChange = useCallback(
+    (nextVal) => {
+      if (isDemoMode) {
+        setDemoState((prev) => ({
+          ...prev,
+          ngoTotalCapacity:
+            typeof nextVal === 'function' ? nextVal(prev.ngoTotalCapacity) : nextVal,
+        }));
+      } else {
+        setNgoTotalCapacity((prev) => (typeof nextVal === 'function' ? nextVal(prev) : nextVal));
+      }
+    },
+    [isDemoMode]
+  );
 
   return (
     <div className="min-h-screen bg-[#F4F2EC] dark:bg-stone-900 font-sans overflow-x-clip">
       <HamburgerMenu
         activePersona={activePersona}
         setActivePersona={setActivePersona}
-        currentUser={currentUser}
+        currentUser={activeUser}
+        isDemoMode={isDemoMode}
         onOpenAuth={handleOpenAuth}
         onSelectDemoRole={selectDemoRole}
-        onStartPresentation={handleStartPresentation}
+        onResetDemo={handleResetDemo}
         onLogout={handleLogout}
       />
 
@@ -564,10 +788,7 @@ function App() {
               setActivePersona={setActivePersona}
               skipReveal={hasVisitedDashboard}
               onOpenAuth={handleOpenAuth}
-              onSelectDemoRole={selectDemoRole}
-              onResetDemo={() => handleResetDemo(null)}
-              onStartPresentation={handleStartPresentation}
-              currentUser={currentUser}
+              currentUser={activeUser}
               showDemo={showDemo}
               onToggleDemo={setShowDemo}
             />
@@ -597,11 +818,11 @@ function App() {
                   className="flex flex-col items-center justify-center min-h-[52px] rounded-xl text-[10px] font-bold text-[#3E4C45] dark:text-stone-300 cursor-pointer"
                 >
                   <Play className="w-4 h-4 mb-1 text-[#2D6A4F] dark:text-[#52B788]" />
-                  Demo
+                  Preview
                 </button>
                 <button
                   type="button"
-                  onClick={() => selectDemoRole('donor')}
+                  onClick={() => setActivePersona('donor')}
                   className="flex flex-col items-center justify-center min-h-[52px] rounded-xl text-[10px] font-bold text-[#18241F] dark:text-stone-200 cursor-pointer"
                 >
                   <Utensils className="w-4 h-4 mb-1 text-[#2D6A4F] dark:text-[#52B788]" />
@@ -609,7 +830,7 @@ function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => selectDemoRole('ngo')}
+                  onClick={() => setActivePersona('ngo')}
                   className="flex flex-col items-center justify-center min-h-[52px] rounded-xl text-[10px] font-bold text-[#18241F] dark:text-stone-200 cursor-pointer"
                 >
                   <HeartHandshake className="w-4 h-4 mb-1 text-[#B45309] dark:text-reserve-urgency" />
@@ -617,11 +838,11 @@ function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleOpenAuth('demo', currentUser?.role || 'donor')}
+                  onClick={() => handleOpenAuth('login', activeUser?.role || 'donor')}
                   className="flex flex-col items-center justify-center min-h-[52px] rounded-xl text-[10px] font-bold text-[#18241F] dark:text-stone-200 cursor-pointer"
                 >
                   <User className="w-4 h-4 mb-1 text-[#B45309] dark:text-reserve-urgency" />
-                  Access
+                  Sign In
                 </button>
               </div>
             </nav>
@@ -631,23 +852,25 @@ function App() {
         {activePersona === 'auth' && (
           <Suspense fallback={<ViewLoader />}>
             <AuthPage
-              key={`auth-${authConfig.role}-${authConfig.nonce}`}
+              key={`auth-${authConfig.mode}-${authConfig.role}-${authConfig.nonce}`}
+              initialMode={authConfig.mode}
               initialRole={authConfig.role}
-              onSelectDemoRole={selectDemoRole}
-              onCustomDemoEntry={handleCustomDemoEntry}
+              onAuthSuccess={handleAuthSuccess}
               onCancel={() => setActivePersona('landing')}
             />
           </Suspense>
         )}
 
-        {activePersona === 'donor' && (
+        {activePersona === 'donor' && (activeUser || isDemoMode) && (
           <Suspense fallback={<ViewLoader />}>
             <DashboardShell
               persona="donor"
               setActivePersona={setActivePersona}
-              currentUser={currentUser}
+              currentUser={activeUser}
+              isDemoMode={isDemoMode}
               onOpenAuth={handleOpenAuth}
               onEnterDemoRole={selectDemoRole}
+              onLogout={handleLogout}
               title="Donor Console"
               subtitle="Manage your surplus, predictive models, and waste savings."
               actionSlot={
@@ -661,13 +884,14 @@ function App() {
               }
             >
               <DonorDashboard
-                currentUser={currentUser}
-                notifications={notifications}
-                forecasts={forecasts}
+                currentUser={activeUser}
+                isDemoMode={isDemoMode}
+                notifications={activeNotifications}
+                forecasts={activeForecasts}
                 onGenerateForecast={handleGenerateForecast}
                 forecastLoading={forecastLoading}
-                listings={listings}
-                loading={false}
+                listings={activeListings}
+                loading={loading}
                 onCreateListing={handleCreateListing}
                 onAutoAllocate={handleAutoAllocate}
                 onUpdateStatus={handleUpdateStatus}
@@ -678,22 +902,26 @@ function App() {
           </Suspense>
         )}
 
-        {activePersona === 'ngo' && (
+        {activePersona === 'ngo' && (activeUser || isDemoMode) && (
           <Suspense fallback={<ViewLoader />}>
             <DashboardShell
               persona="ngo"
               setActivePersona={setActivePersona}
-              currentUser={currentUser}
+              currentUser={activeUser}
+              isDemoMode={isDemoMode}
               onOpenAuth={handleOpenAuth}
               onEnterDemoRole={selectDemoRole}
+              onLogout={handleLogout}
               title="NGO Dispatch"
               subtitle="Review intelligent allocations, route ETAs, and claim surplus."
             >
               <NGODashboard
-                currentUser={currentUser}
-                notifications={notifications}
-                listings={listings}
-                ngoTotalCapacity={ngoTotalCapacity}
+                currentUser={activeUser}
+                isDemoMode={isDemoMode}
+                notifications={activeNotifications}
+                listings={activeListings}
+                loading={loading}
+                ngoTotalCapacity={activeNgoCapacity}
                 onChangeNgoTotalCapacity={handleNgoCapacityChange}
                 formatCountdown={formatCountdownParts}
                 handleAutoAllocate={handleAutoAllocate}
@@ -703,29 +931,32 @@ function App() {
           </Suspense>
         )}
 
-        {activePersona === 'admin' && (
+        {activePersona === 'admin' && activeUser?.role === 'admin' && (
           <Suspense fallback={<ViewLoader />}>
             <DashboardShell
               persona="admin"
               setActivePersona={setActivePersona}
-              currentUser={currentUser}
+              currentUser={activeUser}
+              isDemoMode={isDemoMode}
               onOpenAuth={handleOpenAuth}
               onEnterDemoRole={selectDemoRole}
-              title="Admin Demo"
-              subtitle="Sample platform metrics, partner approvals, active rescues, and audit trail."
+              onLogout={handleLogout}
+              title="Admin Telemetry"
+              subtitle="Platform metrics, partner approvals, active rescues, and audit trail."
             >
               <AdminDashboard
-                listings={listings}
-                loading={false}
-                partners={partners}
+                listings={activeListings}
+                loading={loading}
+                isDemoMode={isDemoMode}
+                partners={activePartners}
                 onPartnerDecision={handlePartnerDecision}
-                disputes={disputes}
+                disputes={activeDisputes}
                 onUpdateDispute={handleUpdateDispute}
                 onAutoAllocate={handleAutoAllocate}
                 onUpdateStatus={handleUpdateStatus}
-                onResetDemo={() => handleResetDemo('admin')}
+                onResetDemo={handleResetDemo}
                 formatCountdown={formatCountdownParts}
-                auditLogs={auditLogs}
+                auditLogs={activeAuditLogs}
               />
             </DashboardShell>
           </Suspense>

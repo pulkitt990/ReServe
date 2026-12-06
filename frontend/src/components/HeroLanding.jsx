@@ -6,8 +6,6 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
-  Play,
-  RotateCcw,
   ShieldCheck,
   Sparkles as SparklesIcon,
 } from 'lucide-react';
@@ -288,9 +286,6 @@ export default function HeroLanding({
   setActivePersona,
   skipReveal,
   onOpenAuth,
-  onSelectDemoRole,
-  onResetDemo,
-  onStartPresentation,
   currentUser = null,
   showDemo = false,
   onToggleDemo,
@@ -300,7 +295,6 @@ export default function HeroLanding({
   const [activeJourneyIdx, setActiveJourneyIdx] = useState(2);
   const [activeDemoRoute, setActiveDemoRoute] = useState(RESCUE_ROUTES[0]);
   const [useLowPowerRing, setUseLowPowerRing] = useState(false);
-  const [showResetModal, setShowResetModal] = useState(false);
   const [introOptionalSkip] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -446,7 +440,7 @@ export default function HeroLanding({
               onClick={handleOpenDemoSection}
               className="min-h-[44px] px-5 py-3.5 rounded-2xl bg-[#F4F2EC]/80 dark:bg-transparent hover:bg-[#E4E0D4] dark:hover:bg-[#1B4332]/40 text-[#18241F] dark:text-[#D8F3DC] border border-[#1B4332]/25 dark:border-[#52B788]/30 font-bold text-xs sm:text-[13px] transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
-              View Demo <ChevronDown className="w-3.5 h-3.5 text-[#2D6A4F] dark:text-[#52B788]" />
+              View Preview <ChevronDown className="w-3.5 h-3.5 text-[#2D6A4F] dark:text-[#52B788]" />
             </button>
           </div>
         </div>
@@ -518,17 +512,23 @@ export default function HeroLanding({
               <div className="mt-10 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => onSelectDemoRole('donor')}
+                  onClick={() => {
+                    if (currentUser?.role === 'donor') {
+                      setActivePersona('donor');
+                    } else {
+                      onOpenAuth('login', 'donor');
+                    }
+                  }}
                   className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-[#F4F2EC] text-xs sm:text-sm font-bold cursor-pointer transition-colors inline-flex items-center gap-2 shadow-sm"
                 >
-                  Donor / Kitchen Demo <span>→</span>
+                  {currentUser?.role === 'donor' ? 'Open Donor Console' : 'Sign In as Donor'} <span>→</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => onOpenAuth('demo', 'donor')}
+                  onClick={() => onOpenAuth('register', 'donor')}
                   className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E4E0D4] dark:bg-stone-900 hover:bg-[#DCD6C8] dark:hover:bg-stone-700 border border-[#1B4332]/20 dark:border-stone-700 text-[#1B4332] dark:text-[#74C69D] text-xs font-bold cursor-pointer transition-colors"
                 >
-                  Custom Kitchen Demo
+                  Create Account
                 </button>
               </div>
             </div>
@@ -560,24 +560,30 @@ export default function HeroLanding({
               <div className="mt-10 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => onSelectDemoRole('ngo')}
+                  onClick={() => {
+                    if (currentUser?.role === 'ngo') {
+                      setActivePersona('ngo');
+                    } else {
+                      onOpenAuth('login', 'ngo');
+                    }
+                  }}
                   className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#E8A33D] hover:bg-[#d9932e] text-[#07130E] text-xs sm:text-sm font-bold cursor-pointer transition-colors inline-flex items-center gap-2 shadow-sm"
                 >
-                  NGO / Shelter Demo <span>→</span>
+                  {currentUser?.role === 'ngo' ? 'Open NGO Dispatch' : 'Sign In as NGO'} <span>→</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => onOpenAuth('demo', 'ngo')}
+                  onClick={() => onOpenAuth('register', 'ngo')}
                   className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E4E0D4] dark:bg-stone-900 hover:bg-[#DCD6C8] dark:hover:bg-stone-700 border border-[#B45309]/25 dark:border-stone-700 text-[#B45309] dark:text-[#E8A33D] text-xs font-bold cursor-pointer transition-colors"
                 >
-                  Custom Shelter Demo
+                  Register NGO
                 </button>
               </div>
             </div>
           </motion.article>
         </div>
 
-        {/* Presentation Controls & Admin Demo Strip */}
+        {/* Network Operations Admin Sign-In Strip */}
         <div className="w-full max-w-5xl mt-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-4 rounded-3xl bg-[#E4E0D4] dark:bg-[#0A1A14]/80 border border-[#1B4332]/18 dark:border-[#52B788]/25 shadow-[0_10px_28px_-14px_rgba(27,67,50,0.15)] dark:shadow-lg">
             <div className="flex items-center gap-3.5">
@@ -585,117 +591,43 @@ export default function HeroLanding({
                 <ShieldCheck className="w-5 h-5 text-[#1B4332] dark:text-[#52B788]" />
               </div>
               <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-widest text-[#1B4332] dark:text-[#74C69D]">
-                    Presentation Demo
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#DCECE1] dark:bg-[#1B4332] text-[#1B4332] dark:text-[#52B788] text-[10px] font-bold uppercase tracking-wider">
-                    Presentation Demo • Simulated local data
-                  </span>
+                <div className="text-xs font-bold uppercase tracking-widest text-[#1B4332] dark:text-[#74C69D]">
+                  Network Operations
                 </div>
                 <p className="text-xs sm:text-sm text-[#3E4C45] dark:text-stone-300 mt-0.5">
-                  Preview partner approvals, dispute moderation, and restore sample rescue data anytime.
+                  Authorized administrator login for partner verification, SLA alerts, and audit logs.
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              {onStartPresentation && (
-                <button
-                  type="button"
-                  onClick={onStartPresentation}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E8A33D] hover:bg-amber-400 text-[#07130E] text-xs font-bold transition-colors cursor-pointer shadow-sm"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  Start Presentation
-                </button>
-              )}
-              {onResetDemo && (
-                <button
-                  type="button"
-                  onClick={() => setShowResetModal(true)}
-                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 hover:bg-amber-100 dark:hover:bg-[#E8A33D]/20 border border-[#1B4332]/20 dark:border-[#E8A33D]/40 text-[#18241F] dark:text-[#E8A33D] text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  Reset Demo Data
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentUser?.role === 'admin') {
-                    setActivePersona('admin');
-                  } else {
-                    onSelectDemoRole('admin');
-                  }
-                }}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#2D6A4F] dark:border-[#52B788]/40 text-[#F4F2EC] text-xs font-bold transition-colors cursor-pointer shrink-0"
-              >
-                {currentUser?.role === 'admin' ? 'Open Admin Demo →' : 'Admin Demo →'}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (currentUser?.role === 'admin') {
+                  setActivePersona('admin');
+                } else {
+                  onOpenAuth('login', 'admin');
+                }
+              }}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#2D6A4F] dark:border-[#52B788]/40 text-[#F4F2EC] text-xs font-bold transition-colors cursor-pointer shrink-0"
+            >
+              {currentUser?.role === 'admin' ? 'Open Admin Console →' : 'Admin Sign In 🔒'}
+            </button>
           </div>
         </div>
       </div>
 
-      {showResetModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="landing-reset-demo-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-md bg-[#F4F2EC] dark:bg-[#0A1A14] border border-[#1B4332]/25 dark:border-stone-700 rounded-2xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-[#E8A33D]/20 border border-amber-300 dark:border-[#E8A33D]/40 flex items-center justify-center shrink-0">
-                <RotateCcw className="w-5 h-5 text-amber-800 dark:text-[#E8A33D]" />
-              </div>
-              <div>
-                <h3
-                  id="landing-reset-demo-title"
-                  className="font-display font-bold text-lg text-[#18241F] dark:text-white"
-                >
-                  Reset presentation demo data?
-                </h3>
-                <p className="text-xs text-[#5A6660] dark:text-stone-300 mt-1 leading-relaxed">
-                  Restores sample listings, shelter capacity, approvals, and rescue history back to the clean starting state.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowResetModal(false)}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E4E0D4] dark:bg-stone-800 border border-[#1B4332]/20 dark:border-stone-700 text-xs font-bold text-[#18241F] dark:text-stone-200 hover:bg-[#DDD8C8] dark:hover:bg-stone-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowResetModal(false);
-                  if (onResetDemo) onResetDemo();
-                }}
-                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#52B788]/40 text-xs font-bold text-white cursor-pointer"
-              >
-                Confirm Reset
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Stage 4: Optional Platform Demo Gateway */}
+      {/* Stage 4: Optional Platform Preview */}
       <section className="max-w-5xl mx-auto px-6 pb-10">
         <div className="border-t border-b border-[#1B4332]/15 dark:border-stone-800 py-8 pr-14 lg:pr-0 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-reserve-dark dark:text-[#52B788]">
-              Presentation Demo • Simulated local data
+              Platform Overview
             </span>
             <h3 className="font-display font-black text-2xl sm:text-3xl text-stone-900 dark:text-white">
-              Inspect sample network, impact &amp; safety guarantees
+              Inspect rescue network, impact &amp; safety guarantees
             </h3>
             <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400">
-              Interactive 3D rescue topology, sample meals saved, pilot bakery case study, and trust controls.
+              Interactive 3D rescue topology, impact metrics, pilot bakery case study, and trust controls.
             </p>
           </div>
           <button
@@ -714,11 +646,11 @@ export default function HeroLanding({
           >
             {showDemo ? (
               <>
-                Hide Demo <ChevronUp className="w-4 h-4 text-[#52B788]" />
+                Hide Preview <ChevronUp className="w-4 h-4 text-[#52B788]" />
               </>
             ) : (
               <>
-                View Demo <ChevronDown className="w-4 h-4 text-[#52B788]" />
+                View Preview <ChevronDown className="w-4 h-4 text-[#52B788]" />
               </>
             )}
           </button>
@@ -735,15 +667,15 @@ export default function HeroLanding({
             transition={{ duration: 0.35 }}
             className="scroll-mt-20 pt-4 overflow-x-clip"
           >
-            {/* Optional Demo Part 1: Scroll-driven Sample Impact Metrics */}
+            {/* Scroll-driven Sample Impact Metrics */}
             <ScrollImpactMetricsGroup metrics={IMPACT_METRICS} />
 
-            {/* Optional Demo Part 2: Interactive 3D Food Rescue Network + 4-Step Visual Story */}
+            {/* Interactive 3D Food Rescue Network + 4-Step Visual Story */}
             <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-20 space-y-10 overflow-x-clip">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-5 space-y-4 min-w-0">
             <span className="inline-block py-1.5 px-3.5 rounded-full bg-reserve-dark/10 dark:bg-[#1B4332]/70 text-reserve-dark dark:text-[#52B788] font-bold text-xs uppercase tracking-widest">
-              Presentation Demo • Simulated local data
+              Rescue Topology
             </span>
             <h2 className="font-display font-black text-3xl sm:text-4xl text-stone-900 dark:text-white leading-tight">
               Predict surplus → Post food → AI matches an NGO → Food is rescued.
