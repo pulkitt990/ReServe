@@ -17,4 +17,23 @@ export default defineConfig({
   plugins: [react()],
   server: { proxy: backendProxy },
   preview: { proxy: backendProxy },
+  build: {
+    chunkSizeWarningLimit: 700,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/three')) {
+            return 'vendor-three'
+          }
+          if (id.includes('node_modules/framer-motion')) {
+            return 'vendor-motion'
+          }
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            return 'vendor-react'
+          }
+          return undefined
+        },
+      },
+    },
+  },
 })

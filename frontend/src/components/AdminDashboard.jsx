@@ -144,15 +144,15 @@ export default function AdminDashboard({
       )}
 
       {/* 1. PLATFORM METRICS */}
-      <section id="admin-metrics" className="scroll-mt-20 grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#ECE9DF] dark:bg-stone-800/90 rounded-2xl border border-[#1B4332]/15 dark:border-stone-700 p-5 shadow-lg">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400">
+      <section id="admin-metrics" className="scroll-mt-20 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-[#ECE9DF] dark:bg-stone-800/90 rounded-2xl border border-[#1B4332]/15 dark:border-stone-700 p-4 sm:p-5 shadow-lg">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400 leading-tight">
               Meals Rescued
             </span>
-            <Activity className="w-4 h-4 text-reserve-primary dark:text-[#52B788]" />
+            <Activity className="w-4 h-4 text-reserve-primary dark:text-[#52B788] shrink-0" />
           </div>
-          <div className="text-3xl font-display font-black text-[#18241F] dark:text-white tabular-nums">
+          <div className="text-2xl sm:text-3xl font-display font-black text-[#18241F] dark:text-white tabular-nums">
             {stats.total_food_rescued.toLocaleString()}
           </div>
           <p className="text-xs text-reserve-primary dark:text-[#52B788] mt-1 font-semibold">
@@ -160,27 +160,27 @@ export default function AdminDashboard({
           </p>
         </div>
 
-        <div className="bg-[#ECE9DF] dark:bg-stone-800/90 rounded-2xl border border-[#1B4332]/15 dark:border-stone-700 p-5 shadow-lg">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400">
+        <div className="bg-[#ECE9DF] dark:bg-stone-800/90 rounded-2xl border border-[#1B4332]/15 dark:border-stone-700 p-4 sm:p-5 shadow-lg">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400 leading-tight">
               Active Rescues
             </span>
-            <Truck className="w-4 h-4 text-[#B45309] dark:text-reserve-urgency" />
+            <Truck className="w-4 h-4 text-[#B45309] dark:text-reserve-urgency shrink-0" />
           </div>
-          <div className="text-3xl font-display font-black text-[#18241F] dark:text-white tabular-nums">
+          <div className="text-2xl sm:text-3xl font-display font-black text-[#18241F] dark:text-white tabular-nums">
             {activeRescues.length}
           </div>
           <p className="text-xs text-[#5A6660] dark:text-stone-400 mt-1">Open &amp; in-transit</p>
         </div>
 
-        <div className="bg-[#ECE9DF] dark:bg-stone-800/90 rounded-2xl border border-[#1B4332]/15 dark:border-stone-700 p-5 shadow-lg">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400">
+        <div className="bg-[#ECE9DF] dark:bg-stone-800/90 rounded-2xl border border-[#1B4332]/15 dark:border-stone-700 p-4 sm:p-5 shadow-lg">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400 leading-tight">
               Pending Approvals
             </span>
-            <UserCheck className="w-4 h-4 text-reserve-primary dark:text-[#52B788]" />
+            <UserCheck className="w-4 h-4 text-reserve-primary dark:text-[#52B788] shrink-0" />
           </div>
-          <div className="text-3xl font-display font-black text-[#18241F] dark:text-white tabular-nums">
+          <div className="text-2xl sm:text-3xl font-display font-black text-[#18241F] dark:text-white tabular-nums">
             {pendingCount}
           </div>
           <p className="text-xs text-[#B45309] dark:text-reserve-urgency mt-1 font-semibold">
@@ -188,14 +188,14 @@ export default function AdminDashboard({
           </p>
         </div>
 
-        <div className="bg-[#ECE9DF] dark:bg-stone-800/90 rounded-2xl border border-[#1B4332]/15 dark:border-stone-700 p-5 shadow-lg">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400">
+        <div className="bg-[#ECE9DF] dark:bg-stone-800/90 rounded-2xl border border-[#1B4332]/15 dark:border-stone-700 p-4 sm:p-5 shadow-lg">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400 leading-tight">
               System Health
             </span>
-            <ShieldCheck className="w-4 h-4 text-reserve-primary dark:text-[#52B788]" />
+            <ShieldCheck className="w-4 h-4 text-reserve-primary dark:text-[#52B788] shrink-0" />
           </div>
-          <div className="text-xl font-bold uppercase tracking-wider text-reserve-dark dark:text-[#52B788] mt-1">
+          <div className="text-lg sm:text-xl font-bold uppercase tracking-wider text-reserve-dark dark:text-[#52B788] mt-1">
             {stats.system_health}
           </div>
           <p className="text-xs text-[#5A6660] dark:text-stone-400 mt-1">
@@ -219,7 +219,7 @@ export default function AdminDashboard({
               Approve or suspend Donor kitchens and NGO shelters before dispatch access.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5">
             {['all', 'pending', 'approved', 'suspended'].map((f) => (
               <button
                 key={f}

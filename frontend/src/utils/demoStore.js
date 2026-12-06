@@ -1,7 +1,7 @@
 import { createSampleForecasts, createSampleListings } from '../data/mockReServeData';
 import { INITIAL_DISPUTES, INITIAL_PENDING_PARTNERS } from '../data/adminMockData';
 
-const DEMO_STATE_KEY = 'reserve_presentation_demo_v1';
+export const DEMO_STATE_KEY = 'reserve_interactive_demo_v2';
 
 export const DEMO_USERS = {
   donor: {
@@ -88,7 +88,7 @@ export function createInitialDemoState() {
 
 export function loadDemoState() {
   try {
-    const raw = window.sessionStorage.getItem(DEMO_STATE_KEY);
+    const raw = window.localStorage.getItem(DEMO_STATE_KEY);
     if (!raw) {
       const fresh = createInitialDemoState();
       saveDemoState(fresh);
@@ -108,7 +108,7 @@ export function loadDemoState() {
 
 export function saveDemoState(state) {
   try {
-    window.sessionStorage.setItem(DEMO_STATE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(DEMO_STATE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota / private-browsing errors
   }
@@ -116,10 +116,7 @@ export function saveDemoState(state) {
 
 export function resetDemoState(preserveRole = 'admin') {
   try {
-    window.sessionStorage.removeItem(DEMO_STATE_KEY);
-    window.localStorage.removeItem('reserve_auth_token');
-    window.localStorage.removeItem('reserve_auth_user');
-    window.localStorage.removeItem('reserve_auth_mode');
+    window.localStorage.removeItem(DEMO_STATE_KEY);
   } catch {
     // Ignore storage errors
   }

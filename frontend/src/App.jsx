@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useCallback } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Home, Play, Utensils, HeartHandshake, User } from 'lucide-react';
 import HeroLanding from './components/HeroLanding';
@@ -22,6 +22,7 @@ import {
   getStoredUser,
 } from './utils/api';
 import {
+  DEMO_STATE_KEY,
   DEMO_USERS,
   createInitialDemoState,
   loadDemoState,
@@ -115,11 +116,48 @@ function App() {
   const activeNotifications = isDemoMode ? demoState.notifications : notifications;
   const activeAuditLogs = isDemoMode ? demoState.auditLogs : auditLogs;
 
+  const skipSyncSaveRef = useRef(false);
+
   useEffect(() => {
-    if (isDemoMode) {
-      saveDemoState(demoState);
+    if (!isDemoMode) return;
+    if (skipSyncSaveRef.current) {
+      skipSyncSaveRef.current = false;
+      return;
     }
+    saveDemoState(demoState);
   }, [isDemoMode, demoState]);
+
+  // Sync interactive demo state live across open tabs via localStorage
+  useEffect(() => {
+    if (!isDemoMode) return undefined;
+    const handleStorage = (e) => {
+      if (e.key !== DEMO_STATE_KEY || !e.newValue) return;
+      try {
+        const synced = JSON.parse(e.newValue);
+        if (!synced || !Array.isArray(synced.listings)) return;
+        skipSyncSaveRef.current = true;
+        setDemoState((prev) => ({
+          ...prev,
+          listings: synced.listings,
+          forecasts: Array.isArray(synced.forecasts) ? synced.forecasts : prev.forecasts,
+          ngoTotalCapacity:
+            typeof synced.ngoTotalCapacity === 'number'
+              ? synced.ngoTotalCapacity
+              : prev.ngoTotalCapacity,
+          partners: Array.isArray(synced.partners) ? synced.partners : prev.partners,
+          disputes: Array.isArray(synced.disputes) ? synced.disputes : prev.disputes,
+          notifications: Array.isArray(synced.notifications)
+            ? synced.notifications
+            : prev.notifications,
+          auditLogs: Array.isArray(synced.auditLogs) ? synced.auditLogs : prev.auditLogs,
+        }));
+      } catch {
+        // Ignore malformed cross-tab payload
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [isDemoMode]);
 
   useEffect(() => {
     if (!notification) return;

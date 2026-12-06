@@ -262,7 +262,7 @@ const SloganWord = ({ text, isLight }) => {
 
   return (
     <motion.span
-      className={`inline-block mr-[0.2em] origin-center ${
+      className={`inline-block mr-[0.26em] tracking-normal origin-center ${
         isLight
           ? 'font-light text-stone-400 dark:text-stone-400 italic'
           : 'font-black text-[#1B4332] dark:text-[#52B788]'
