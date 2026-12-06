@@ -28,4 +28,5 @@ async def test():
         for f in forecasts:
             print(f"Date: {f.forecast_for_date.date()}, Predicted: {f.predicted_quantity_meals:.2f} meals, Bounds: [{f.confidence_lower:.2f}, {f.confidence_upper:.2f}]")
 
-asyncio.run(test())
+if __name__ == "__main__":
+    asyncio.run(test())

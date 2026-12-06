@@ -45,8 +45,10 @@ class User(Base):
 
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     email = Column(String, unique=True, index=True, nullable=False)
+    full_name = Column(String, nullable=True)
     hashed_password = Column(String, nullable=False)
     role = Column(SAEnum(UserRole), nullable=False)
+    auth_provider = Column(String, default="email", nullable=False)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -110,11 +112,30 @@ class Listing(Base):
     status = Column(SAEnum(ListingStatus), default=ListingStatus.OPEN, index=True, nullable=False)
     photo_url = Column(String, nullable=True)
     dietary_flags = Column(JSON, default=list)  # ["vegetarian", "halal", "contains_dairy"]
+    allergens = Column(JSON, default=list)  # ["dairy", "gluten", "nuts", "soy"]
+    storage_temp = Column(String, nullable=True)  # "hot_65c", "chilled_4c", "ambient"
+    packaging_condition = Column(String, nullable=True)  # "sealed_trays", "cambro_insulated", etc.
+    handover_code = Column(String, nullable=True)
+    pickup_notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     donor = relationship("Donor", back_populates="listings")
     allocations = relationship("Allocation", back_populates="listing", cascade="all, delete-orphan")
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    actor_user_id = Column(String, nullable=True)
+    actor_email = Column(String, nullable=True)
+    actor_role = Column(String, nullable=True)
+    action = Column(String, nullable=False, index=True)
+    target_type = Column(String, nullable=False)
+    target_id = Column(String, nullable=True)
+    detail = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
 class Allocation(Base):

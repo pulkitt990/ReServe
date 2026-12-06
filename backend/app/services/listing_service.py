@@ -48,6 +48,11 @@ def listing_to_out(listing: Listing) -> ListingOut:
         status=listing.status,
         photo_url=listing.photo_url,
         dietary_flags=listing.dietary_flags or [],
+        allergens=listing.allergens or [],
+        storage_temp=listing.storage_temp,
+        packaging_condition=listing.packaging_condition,
+        handover_code=listing.handover_code,
+        pickup_notes=listing.pickup_notes,
         created_at=listing.created_at,
         updated_at=listing.updated_at,
         minutes_to_expiry=mins,
@@ -126,6 +131,7 @@ class ListingService:
                 detail=f"Donor with id {donor_id} not found"
             )
 
+        import secrets
         listing = Listing(
             donor_id=donor_id,
             title=listing_in.title,
@@ -139,6 +145,11 @@ class ListingService:
             expiry_time=listing_in.expiry_time,
             photo_url=listing_in.photo_url,
             dietary_flags=listing_in.dietary_flags,
+            allergens=listing_in.allergens,
+            storage_temp=listing_in.storage_temp or "hot_65c",
+            packaging_condition=listing_in.packaging_condition or "sealed_containers",
+            handover_code=listing_in.handover_code or f"RS-{secrets.randbelow(9000) + 1000}",
+            pickup_notes=listing_in.pickup_notes,
             status=ListingStatus.OPEN
         )
         db.add(listing)
@@ -152,7 +163,9 @@ class ListingService:
     async def update_status(
         db: AsyncSession,
         listing_id: str,
-        new_status: ListingStatus
+        new_status: ListingStatus,
+        handover_code: Optional[str] = None,
+        pickup_notes: Optional[str] = None,
     ) -> ListingOut:
         listing = await ListingService.get_listing_by_id(db, listing_id)
 
@@ -173,7 +186,16 @@ class ListingService:
                 detail="Listing has expired and cannot be reactivated."
             )
 
+        if handover_code and listing.handover_code and new_status == ListingStatus.PICKED_UP:
+            if handover_code.strip().upper() != listing.handover_code.strip().upper():
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid pickup verification code.",
+                )
+
         listing.status = new_status
+        if pickup_notes:
+            listing.pickup_notes = pickup_notes
         if new_status == ListingStatus.PICKED_UP:
             from app.models.entities import Allocation
             from sqlalchemy.future import select

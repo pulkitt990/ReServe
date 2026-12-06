@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 from app.models.entities import UserRole, ListingStatus, FoodType
@@ -15,8 +15,98 @@ class UserCreate(UserBase):
 
 class UserOut(UserBase):
     id: str
+    full_name: Optional[str] = None
+    auth_provider: str = "email"
     is_active: bool
     created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class RegisterRequest(BaseModel):
+    email: str
+    password: str = Field(min_length=6)
+    role: UserRole = UserRole.DONOR
+    full_name: Optional[str] = None
+    organization_name: str = Field(min_length=2)
+    donor_type: Optional[str] = "restaurant"
+    registration_number: Optional[str] = None
+    address: str = "Sector 18, Civic Hub"
+    latitude: float = 28.5700
+    longitude: float = 77.3200
+    contact_phone: Optional[str] = None
+    total_capacity_meals: int = Field(default=120, gt=0)
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class DemoLoginRequest(BaseModel):
+    role: UserRole
+
+
+class OAuthExchangeRequest(BaseModel):
+    provider: str
+    role: UserRole = UserRole.DONOR
+    email: str
+    full_name: Optional[str] = None
+    organization_name: Optional[str] = None
+    address: str = "Civic Center, Sector 18"
+    contact_phone: Optional[str] = None
+
+
+class OtpSendRequest(BaseModel):
+    phone: str
+    role: UserRole = UserRole.DONOR
+
+
+class OtpVerifyRequest(BaseModel):
+    phone: str
+    code: str
+    role: UserRole = UserRole.DONOR
+    organization_name: Optional[str] = None
+
+
+class UserSessionOut(BaseModel):
+    id: str
+    email: str
+    full_name: Optional[str] = None
+    role: UserRole
+    auth_provider: str = "email"
+    donor_id: Optional[str] = None
+    ngo_id: Optional[str] = None
+    organization_name: Optional[str] = None
+    verified: bool = False
+    registration_number: Optional[str] = None
+    total_capacity_meals: Optional[int] = None
+    current_capacity_meals: Optional[int] = None
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    auth_mode: str = "live_jwt"
+    user: UserSessionOut
+
+
+class AuditLogOut(BaseModel):
+    id: str
+    actor_email: Optional[str] = None
+    actor_role: Optional[str] = None
+    action: str
+    target_type: str
+    target_id: Optional[str] = None
+    detail: str
+    created_at: datetime
+
+    @field_serializer("created_at")
+    def serialize_created_at(self, value: datetime) -> str:
+        if value.tzinfo is None:
+            return value.strftime("%Y-%m-%dT%H:%M:%SZ")
+        return value.isoformat()
 
     class Config:
         from_attributes = True
@@ -82,6 +172,11 @@ class ListingBase(BaseModel):
     expiry_time: datetime
     photo_url: Optional[str] = None
     dietary_flags: List[str] = []
+    allergens: List[str] = []
+    storage_temp: Optional[str] = None
+    packaging_condition: Optional[str] = None
+    handover_code: Optional[str] = None
+    pickup_notes: Optional[str] = None
 
 
 class ListingCreate(ListingBase):
@@ -100,10 +195,17 @@ class ListingUpdate(BaseModel):
     expiry_time: Optional[datetime] = None
     photo_url: Optional[str] = None
     dietary_flags: Optional[List[str]] = None
+    allergens: Optional[List[str]] = None
+    storage_temp: Optional[str] = None
+    packaging_condition: Optional[str] = None
+    handover_code: Optional[str] = None
+    pickup_notes: Optional[str] = None
 
 
 class ListingStatusUpdate(BaseModel):
     status: ListingStatus
+    handover_code: Optional[str] = None
+    pickup_notes: Optional[str] = None
 
 
 class ListingOut(ListingBase):

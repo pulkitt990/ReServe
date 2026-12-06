@@ -11,6 +11,7 @@ from app.models.entities import (
     Listing,
     ListingStatus,
     FoodType,
+    AuditLog,
 )
 
 
@@ -27,6 +28,18 @@ async def seed():
         if existing.scalar() is not None:
             print("Data already seeded. Skipping.")
             return
+
+        # 0. Ensure default Admin operator exists
+        admin_user = User(
+            email="admin@reserve.local",
+            full_name="ReServe Network Ops Lead",
+            hashed_password=hash_pwd("AdminOps2026!"),
+            role=UserRole.ADMIN,
+            auth_provider="email",
+            is_active=True,
+        )
+        session.add(admin_user)
+        await session.flush()
 
         # 1. Create Users & Donors
         donor_users_data = [
@@ -197,7 +210,7 @@ async def seed():
             },
         ]
 
-        for item in sample_listings:
+        for idx, item in enumerate(sample_listings):
             listing = Listing(
                 donor_id=item["donor"].id,
                 title=item["title"],
@@ -211,8 +224,22 @@ async def seed():
                 expiry_time=now + timedelta(hours=item["expiry_delta_hrs"]),
                 status=item["status"],
                 dietary_flags=item["flags"],
+                storage_temp="ambient" if item["type"] == FoodType.BAKERY else "hot_65c",
+                packaging_condition="sealed_containers",
+                handover_code=f"RS-{3100 + idx}",
             )
             session.add(listing)
+
+        sample_audit = AuditLog(
+            actor_user_id=admin_user.id,
+            actor_email=admin_user.email,
+            actor_role=admin_user.role.value,
+            action="seed_initialized",
+            target_type="system",
+            target_id="reserve_network",
+            detail="Initialized verified donor kitchens, NGO shelters, food safety metadata, and RBAC roles.",
+        )
+        session.add(sample_audit)
 
         await session.commit()
         print("✅ Seeding completed successfully with Donors, NGOs, and Urgent Listings!")

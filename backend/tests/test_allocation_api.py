@@ -8,6 +8,7 @@ from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.entities import NGO, ListingStatus, Listing, User, UserRole, Donor, Allocation
 from app.core.database import AsyncSessionLocal
+from app.core.security import create_access_token
 from app.main import app
 
 @pytest.mark.asyncio
@@ -47,6 +48,9 @@ async def test_allocation_api_flow():
         u_donor_id = u_donor.id
 
     try:
+        donor_headers = {
+            "Authorization": f"Bearer {create_access_token({'sub': u_donor_id, 'role': 'donor'})}"
+        }
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             expiry = datetime.utcnow() + timedelta(hours=2)
@@ -62,19 +66,19 @@ async def test_allocation_api_flow():
                 "prep_time": prep.isoformat(),
                 "expiry_time": expiry.isoformat(),
                 "donor_id": donor_id
-            })
+            }, headers=donor_headers)
             assert resp.status_code in (200, 201)
             listing_id = resp.json()["id"]
             
             resp = await client.get(f"/api/v1/allocation/preview/{listing_id}")
             assert resp.status_code == 200
             
-            resp = await client.post(f"/api/v1/allocation/allocate/{listing_id}")
+            resp = await client.post(f"/api/v1/allocation/allocate/{listing_id}", headers=donor_headers)
             assert resp.status_code == 200
             alloc = resp.json()["allocation"]
             alloc_id = alloc["id"]
             
-            resp = await client.post(f"/api/v1/allocation/allocate/{listing_id}")
+            resp = await client.post(f"/api/v1/allocation/allocate/{listing_id}", headers=donor_headers)
             assert resp.status_code == 409
             
             resp = await client.get(f"/api/v1/explanation/allocation/{alloc_id}")

@@ -2,7 +2,6 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 from datetime import datetime, timedelta
 from app.main import app
-from app.models.entities import ListingStatus, FoodType
 
 
 @pytest.mark.asyncio
@@ -24,6 +23,12 @@ async def test_get_listings():
 async def test_create_and_lifecycle_listing():
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Authenticate as demo donor
+        auth_res = await client.post("/api/v1/auth/demo-login", json={"role": "donor"})
+        assert auth_res.status_code == 200
+        token = auth_res.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
         # 1. Create a fresh listing
         now = datetime.utcnow()
         payload = {
@@ -36,35 +41,51 @@ async def test_create_and_lifecycle_listing():
             "longitude": 77.3150,
             "prep_time": now.isoformat(),
             "expiry_time": (now + timedelta(hours=4)).isoformat(),
-            "dietary_flags": ["vegetarian"]
+            "dietary_flags": ["vegetarian"],
+            "allergens": ["gluten"],
+            "storage_temp": "hot_65c",
+            "packaging_condition": "sealed_containers",
         }
-        res = await client.post("/api/v1/listings/", json=payload)
+        res = await client.post("/api/v1/listings/", json=payload, headers=headers)
         assert res.status_code == 201
         created = res.json()
         listing_id = created["id"]
         assert created["status"] == "open"
         assert created["quantity_meals"] == 30
         assert created["minutes_to_expiry"] > 0
+        assert created["allergens"] == ["gluten"]
+        assert created["handover_code"].startswith("RS-")
 
         # 2. Transition: Open -> Allocated
         res_alloc = await client.patch(
             f"/api/v1/listings/{listing_id}/status",
-            json={"status": "allocated"}
+            json={"status": "allocated"},
+            headers=headers,
         )
         assert res_alloc.status_code == 200
         assert res_alloc.json()["status"] == "allocated"
 
-        # 3. Transition: Allocated -> Picked Up
+        # 3. Attempt invalid handover code before valid pickup
+        res_bad_code = await client.patch(
+            f"/api/v1/listings/{listing_id}/status",
+            json={"status": "picked_up", "handover_code": "BAD-CODE"},
+            headers=headers,
+        )
+        assert res_bad_code.status_code == 400
+
+        # 4. Transition: Allocated -> Picked Up (with valid handover code)
         res_picked = await client.patch(
             f"/api/v1/listings/{listing_id}/status",
-            json={"status": "picked_up"}
+            json={"status": "picked_up", "handover_code": created["handover_code"]},
+            headers=headers,
         )
         assert res_picked.status_code == 200
         assert res_picked.json()["status"] == "picked_up"
 
-        # 4. Attempt invalid transition on picked up terminal state
+        # 5. Attempt invalid transition on picked up terminal state
         res_invalid = await client.patch(
             f"/api/v1/listings/{listing_id}/status",
-            json={"status": "open"}
+            json={"status": "open"},
+            headers=headers,
         )
         assert res_invalid.status_code == 400

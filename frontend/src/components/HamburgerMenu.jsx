@@ -1,119 +1,211 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { setThemePreference, useIsDarkMode } from '../utils/theme';
 
-export default function HamburgerMenu({ setActivePersona, activePersona }) {
+export default function HamburgerMenu({
+  setActivePersona,
+  activePersona,
+  currentUser,
+  onOpenAuth,
+  onSelectDemoRole,
+  onLogout,
+}) {
   const [isOpen, setIsOpen] = useState(false);
-  const [isDark, setIsDark] = useState(false);
+  const isDark = useIsDarkMode();
 
-  // Initialize theme
   useEffect(() => {
-    if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      setIsDark(true);
-      document.documentElement.classList.add('dark');
-    } else {
-      setIsDark(false);
-      document.documentElement.classList.remove('dark');
+    if (activePersona === 'auth') {
+      const id = setTimeout(() => setIsOpen(false), 0);
+      return () => clearTimeout(id);
     }
-  }, []);
+    return undefined;
+  }, [activePersona]);
 
-  const toggleTheme = () => {
-    if (isDark) {
-      document.documentElement.classList.remove('dark');
-      localStorage.theme = 'light';
-      setIsDark(false);
-    } else {
-      document.documentElement.classList.add('dark');
-      localStorage.theme = 'dark';
-      setIsDark(true);
-    }
-  };
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen]);
 
-  const handleAdminAccess = () => {
-    setActivePersona('admin');
+  const handleGo = (persona) => {
+    setActivePersona(persona);
     setIsOpen(false);
   };
 
-  const handleGoHome = () => {
-    setActivePersona('landing');
-    setIsOpen(false);
-  };
+  if (activePersona === 'auth') {
+    return null;
+  }
 
   return (
     <>
-      {/* Floating Hamburger Button */}
-      <button 
+      <button
+        type="button"
         onClick={() => setIsOpen(true)}
-        className="fixed top-6 right-6 z-50 w-12 h-12 bg-white/80 dark:bg-stone-800/80 backdrop-blur-md rounded-full shadow-lg flex flex-col items-center justify-center gap-1.5 border border-stone-200 dark:border-stone-700 hover:scale-105 transition-transform"
+        aria-label="Open navigation menu"
+        className="fixed top-6 right-6 z-50 w-12 h-12 bg-[#ECE9DF] dark:bg-stone-800/85 rounded-full shadow-[0_8px_24px_-6px_rgba(27,67,50,0.22)] flex flex-col items-center justify-center gap-1.5 border border-[#1B4332]/20 dark:border-stone-700 hover:scale-105 transition-transform cursor-pointer"
       >
-        <div className="w-5 h-0.5 bg-stone-800 dark:bg-white rounded-full"></div>
-        <div className="w-5 h-0.5 bg-stone-800 dark:bg-white rounded-full"></div>
-        <div className="w-5 h-0.5 bg-stone-800 dark:bg-white rounded-full"></div>
+        <div className="w-5 h-0.5 bg-[#1B4332] dark:bg-white rounded-full" />
+        <div className="w-5 h-0.5 bg-[#1B4332] dark:bg-white rounded-full" />
+        <div className="w-5 h-0.5 bg-[#1B4332] dark:bg-white rounded-full" />
       </button>
 
-      {/* Drawer Overlay */}
       <AnimatePresence>
         {isOpen && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] bg-black/40 backdrop-blur-sm flex justify-end"
             onClick={() => setIsOpen(false)}
+            className="fixed inset-0 z-[60] bg-[#18241F]/35 dark:bg-black/45 backdrop-blur-sm flex justify-end"
           >
-            {/* Drawer */}
-            <motion.div 
+            <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="w-80 h-full bg-[#FAF9F6] dark:bg-stone-900 shadow-2xl flex flex-col p-8 border-l border-stone-200 dark:border-stone-800"
               onClick={(e) => e.stopPropagation()}
+              className="w-80 max-w-full h-full bg-[#F4F2EC] dark:bg-stone-900 shadow-2xl flex flex-col p-8 border-l border-[#1B4332]/20 dark:border-stone-800 overflow-y-auto"
             >
-              <div className="flex justify-between items-center mb-12">
-                <h2 className="text-2xl font-display font-black text-reserve-dark dark:text-reserve-light">Menu</h2>
-                <button 
+              <div className="flex justify-between items-center mb-8 pb-4 border-b border-[#1B4332]/15 dark:border-stone-800">
+                <h2 className="text-2xl font-display font-black text-reserve-dark dark:text-reserve-light">
+                  Menu
+                </h2>
+                <button
+                  type="button"
                   onClick={() => setIsOpen(false)}
-                  className="w-10 h-10 flex items-center justify-center rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500 hover:text-stone-900 dark:hover:text-white transition-colors"
+                  aria-label="Close navigation menu"
+                  className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center rounded-full bg-[#E4E0D4] dark:bg-stone-800 text-[#18241F] dark:text-stone-300 hover:text-reserve-dark dark:hover:text-white border border-[#1B4332]/15 dark:border-stone-700 transition-colors cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
 
-              <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-5">
                 {activePersona !== 'landing' && (
-                  <button 
-                    onClick={handleGoHome}
-                    className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-stone-800 shadow-sm border border-stone-100 dark:border-stone-700 text-left font-semibold text-stone-800 dark:text-white hover:bg-stone-50 dark:hover:bg-stone-700 transition-colors"
+                  <button
+                    type="button"
+                    onClick={() => handleGo('landing')}
+                    className="min-h-[44px] flex items-center justify-between p-4 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 shadow-sm border border-[#1B4332]/15 dark:border-stone-700 text-left font-semibold text-[#18241F] dark:text-white hover:bg-[#E4E0D4] dark:hover:bg-stone-700 transition-colors cursor-pointer"
                   >
                     <span>Back to Home</span>
                     <span>→</span>
                   </button>
                 )}
 
-                <div className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-stone-800 shadow-sm border border-stone-100 dark:border-stone-700">
-                  <span className="font-semibold text-stone-800 dark:text-white">Theme</span>
-                  <button 
-                    onClick={toggleTheme}
-                    className="relative w-14 h-8 rounded-full bg-stone-200 dark:bg-stone-600 transition-colors p-1"
-                  >
-                    <motion.div 
-                      layout
-                      className="w-6 h-6 rounded-full bg-white dark:bg-stone-900 shadow-md flex items-center justify-center text-xs"
-                      style={{ marginLeft: isDark ? 'auto' : 0 }}
+                <div className="p-4 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 shadow-sm border border-[#1B4332]/15 dark:border-stone-700 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-[#18241F] dark:text-white">Appearance</span>
+                    <span className="text-[11px] font-semibold text-[#2D6A4F] dark:text-[#52B788]">
+                      {isDark ? 'Dark Mode' : 'Light Paper'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2" role="group" aria-label="Theme selection">
+                    <button
+                      type="button"
+                      onClick={() => setThemePreference(false)}
+                      aria-pressed={!isDark}
+                      className={`min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                        !isDark
+                          ? 'bg-[#1B4332] text-[#F4F2EC] border-[#1B4332] shadow-sm'
+                          : 'bg-[#F4F2EC] dark:bg-stone-900 text-[#18241F] dark:text-stone-300 border-[#1B4332]/20 dark:border-stone-700 hover:bg-[#E4E0D4] dark:hover:bg-stone-700'
+                      }`}
                     >
-                      {isDark ? '🌙' : '☀️'}
-                    </motion.div>
+                      <span>☀️</span> Light
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setThemePreference(true)}
+                      aria-pressed={isDark}
+                      className={`min-h-[44px] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 border transition-colors cursor-pointer ${
+                        isDark
+                          ? 'bg-[#52B788] text-[#07130E] border-[#52B788] shadow-sm'
+                          : 'bg-[#F4F2EC] dark:bg-stone-900 text-[#18241F] dark:text-stone-300 border-[#1B4332]/20 dark:border-stone-700 hover:bg-[#E4E0D4] dark:hover:bg-stone-700'
+                      }`}
+                    >
+                      <span>🌙</span> Dark
+                    </button>
+                  </div>
+                </div>
+
+                {/* Demo Access Choices */}
+                <div className="space-y-2.5">
+                  <p className="text-xs font-bold text-[#5A6660] dark:text-stone-400 uppercase tracking-widest">
+                    Demo Access
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      onSelectDemoRole('donor');
+                    }}
+                    className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 shadow-sm border border-[#1B4332]/15 dark:border-stone-700 text-left text-sm font-semibold text-[#18241F] dark:text-white hover:border-[#2D6A4F] dark:hover:border-[#52B788] transition-colors cursor-pointer"
+                  >
+                    <span>Donor / Kitchen Demo</span>
+                    <span className="text-reserve-dark dark:text-reserve-light">→</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      onSelectDemoRole('ngo');
+                    }}
+                    className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 shadow-sm border border-[#1B4332]/15 dark:border-stone-700 text-left text-sm font-semibold text-[#18241F] dark:text-white hover:border-[#B45309] dark:hover:border-reserve-urgency transition-colors cursor-pointer"
+                  >
+                    <span>NGO / Shelter Demo</span>
+                    <span className="text-[#B45309] dark:text-reserve-urgency">→</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsOpen(false);
+                      onSelectDemoRole('admin');
+                    }}
+                    className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#18241F] dark:bg-white text-[#F4F2EC] dark:text-stone-900 shadow-sm text-left text-sm font-bold hover:opacity-95 transition-opacity cursor-pointer"
+                  >
+                    <span>Platform Admin Demo</span>
+                    <span>→</span>
                   </button>
                 </div>
 
-                <div className="mt-8 border-t border-stone-200 dark:border-stone-800 pt-8">
-                  <p className="text-xs font-bold text-stone-400 uppercase tracking-widest mb-4">Internal Tooling</p>
-                  <button 
-                    onClick={handleAdminAccess}
-                    className="w-full flex items-center justify-center py-4 rounded-xl bg-stone-900 dark:bg-white text-white dark:text-stone-900 font-bold hover:scale-[1.02] transition-transform shadow-lg"
-                  >
-                    Admin Console 🔒
-                  </button>
+                {/* Active Demo Session Info */}
+                <div className="border-t border-[#1B4332]/15 dark:border-stone-800 pt-5 space-y-2.5">
+                  <p className="text-xs font-bold text-[#5A6660] dark:text-stone-400 uppercase tracking-widest">
+                    Demo Session
+                  </p>
+                  {currentUser ? (
+                    <div className="p-4 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 border border-[#1B4332]/15 dark:border-stone-700 space-y-2">
+                      <div className="text-sm font-bold text-[#18241F] dark:text-white truncate">
+                        {currentUser.organization}
+                      </div>
+                      <div className="text-xs font-bold uppercase text-reserve-dark dark:text-reserve-light">
+                        Role: {currentUser.role}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onLogout();
+                          setIsOpen(false);
+                        }}
+                        className="w-full min-h-[44px] py-2.5 rounded-lg bg-[#E4E0D4] dark:bg-stone-900 text-xs font-bold text-[#18241F] dark:text-stone-300 border border-[#1B4332]/15 dark:border-stone-700 cursor-pointer"
+                      >
+                        Exit Demo Session
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOpen(false);
+                        onOpenAuth('demo', 'donor');
+                      }}
+                      className="w-full min-h-[44px] py-3 px-4 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 text-[#18241F] dark:text-white text-xs font-bold border border-[#1B4332]/15 dark:border-stone-700 cursor-pointer"
+                    >
+                      Open Demo Access Portal →
+                    </button>
+                  )}
                 </div>
               </div>
             </motion.div>
