@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { X, Utensils, ShieldCheck, Thermometer, PackageCheck } from 'lucide-react';
-import { ACTIVE_DONOR_PROFILE } from '../data/mockReServeData';
+import {
+  ACTIVE_DONOR_PROFILE,
+  defaultPackagingForFoodType,
+  defaultStorageForFoodType,
+} from '../data/mockReServeData';
 
 const ALLERGEN_OPTIONS = ['Dairy', 'Gluten', 'Nuts', 'Soy', 'None'];
 
@@ -155,7 +159,12 @@ export default function CreateListingModal({ isOpen, onClose, onCreateListing, s
               <select
                 id="modal-food-type"
                 value={foodType}
-                onChange={(e) => setFoodType(e.target.value)}
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  setFoodType(nextType);
+                  setStorageTemp(defaultStorageForFoodType(nextType));
+                  setPackagingCondition(defaultPackagingForFoodType(nextType));
+                }}
                 className="w-full min-h-[44px] bg-[#F5F3EC] dark:bg-stone-900 border border-[#1B4332]/25 dark:border-stone-700 focus:border-[#52B788] focus:outline-none rounded-xl px-4 py-3 text-sm text-[#18241F] dark:text-white"
               >
                 <option value="cooked_meals">Cooked Meals</option>
@@ -240,6 +249,8 @@ export default function CreateListingModal({ isOpen, onClose, onCreateListing, s
                 className="w-full min-h-[44px] bg-[#F5F3EC] dark:bg-stone-900 border border-[#1B4332]/25 dark:border-stone-700 focus:border-[#52B788] focus:outline-none rounded-xl px-3.5 py-2.5 text-sm text-[#18241F] dark:text-white"
               >
                 <option value="sealed_containers">Sealed Catering Pans</option>
+                <option value="sealed_crates">Sealed Kraft Bakery Crates</option>
+                <option value="ventilated_crates">Ventilated Produce Crates</option>
                 <option value="cambro_insulated">Insulated Cambro Crates</option>
                 <option value="individual_packs">Individual Tamper-Evident Packs</option>
               </select>

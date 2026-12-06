@@ -367,7 +367,7 @@ export function ScrollCaseTrustGroup({ caseStudy }) {
           <li className="flex items-start gap-3">
             <Truck className="w-4 h-4 text-[#2D6A4F] dark:text-[#52B788] shrink-0 mt-1" />
             <span>
-              <strong className="text-[#18241F] dark:text-white">Live Handoff Confirmation:</strong>{' '}
+              <strong className="text-[#18241F] dark:text-white">Verified Handoff Confirmation:</strong>{' '}
               Pickup verification updates capacity and CO₂ metrics in real time.
             </span>
           </li>

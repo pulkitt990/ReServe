@@ -381,7 +381,7 @@ export default function NGODashboard({
             <div>
               <h3 className="font-display text-xl font-bold text-[#18241F] dark:text-white flex items-center gap-2">
                 <MapPin className="w-5 h-5 text-reserve-primary dark:text-[#52B788]" />
-                Live Rescue Map
+                Simulated Rescue Map
               </h3>
               <p className="text-xs text-[#5A6660] dark:text-stone-400">
                 Select any kitchen pin to inspect distance, route, and arrival buffer.

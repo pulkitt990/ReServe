@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { Environment, Float, Lightformer, Sparkles, ContactShadows, OrbitControls } from '@react-three/drei';
 import { motion, AnimatePresence } from 'framer-motion';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  RotateCcw,
   ShieldCheck,
   Sparkles as SparklesIcon,
 } from 'lucide-react';
@@ -27,101 +27,222 @@ import {
 const START_TIME = 4 * 3600;
 const DURATION = 60;
 
-const CountdownRing = ({ startTimeRef, onReset }) => {
-  const materialRef = useRef(null);
-  const groupRef = useRef(null);
-  const [hovered, setHover] = useState(false);
+function CountdownRingCanvas({ startTimeRef, onReset, onFallback }) {
+  const containerRef = useRef(null);
+  const onResetRef = useRef(onReset);
 
-  useFrame(() => {
-    const base = startTimeRef.current || 0;
-    const elapsed = base ? (Date.now() - base) / 1000 : 0;
-    let timeRatio = 1.0 - elapsed / DURATION;
-    if (timeRatio < 0) timeRatio = 0;
+  useEffect(() => {
+    onResetRef.current = onReset;
+  }, [onReset]);
 
-    if (materialRef.current) {
-      materialRef.current.uniforms.uTimeRatio.value = timeRatio;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      if (onFallback) onFallback();
+      return undefined;
+    }
+
+    const width = Math.max(container.clientWidth, 260);
+    const height = Math.max(container.clientHeight, 260);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+    camera.position.set(0, 0, 15);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+    scene.add(new THREE.HemisphereLight('#52B788', '#0A1A14', 1.1));
+
+    const keyLight = new THREE.DirectionalLight('#ffffff', 2.8);
+    keyLight.position.set(10, 20, 10);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#E8A33D', 1.5);
+    rimLight.position.set(-10, -10, -10);
+    scene.add(rimLight);
+
+    const floatGroup = new THREE.Group();
+    scene.add(floatGroup);
+
+    const ringGroup = new THREE.Group();
+    ringGroup.rotation.set(Math.PI / 6, 0, 0);
+    floatGroup.add(ringGroup);
+
+    const outerGeom = new THREE.TorusGeometry(3.2, 0.35, 48, 128);
+    const outerMat = new THREE.MeshPhysicalMaterial({
+      color: '#132920',
+      metalness: 0.8,
+      roughness: 0.22,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08,
+    });
+    const outerMesh = new THREE.Mesh(outerGeom, outerMat);
+    ringGroup.add(outerMesh);
+
+    const innerGeom = new THREE.TorusGeometry(3.2, 0.11, 24, 128);
+    const shaderMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTimeRatio: { value: 1.0 },
+        uColor: { value: new THREE.Color('#52B788') },
+      },
+      vertexShader:
+        'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader:
+        'uniform float uTimeRatio; uniform vec3 uColor; varying vec2 vUv; void main() { if (vUv.x > uTimeRatio) discard; gl_FragColor = vec4(uColor * 1.45, 1.0); }',
+      transparent: true,
+      side: THREE.DoubleSide,
+    });
+    const innerMesh = new THREE.Mesh(innerGeom, shaderMat);
+    innerMesh.position.z = 0.36;
+    ringGroup.add(innerMesh);
+
+    const particleCount = 90;
+    const positions = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i += 1) {
+      const idx = i * 3;
+      positions[idx] = ((Math.sin(i * 12.9898) * 43758.5453) % 1) * 9 - 4.5;
+      positions[idx + 1] = ((Math.sin(i * 78.233) * 19341.123) % 1) * 9 - 4.5;
+      positions[idx + 2] = ((Math.sin(i * 45.164) * 81372.411) % 1) * 6 - 3;
+    }
+    const sparkleGeom = new THREE.BufferGeometry();
+    sparkleGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const sparkleMat = new THREE.PointsMaterial({
+      color: '#E8A33D',
+      size: 0.12,
+      transparent: true,
+      opacity: 0.45,
+    });
+    const sparkles = new THREE.Points(sparkleGeom, sparkleMat);
+    ringGroup.add(sparkles);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableZoom = false;
+    controls.enablePan = false;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.0;
+
+    let hovered = false;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const targetScaleVec = new THREE.Vector3(1, 1, 1);
+
+    const hitTestRing = (clientX, clientY) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return false;
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      return raycaster.intersectObjects([outerMesh, innerMesh], false).length > 0;
+    };
+
+    const handlePointerMove = (e) => {
+      hovered = hitTestRing(e.clientX, e.clientY);
+      renderer.domElement.style.cursor = hovered ? 'grab' : 'auto';
+    };
+    const handlePointerDown = (e) => {
+      if (hitTestRing(e.clientX, e.clientY)) {
+        renderer.domElement.style.cursor = 'grabbing';
+      }
+    };
+    const handlePointerUp = () => {
+      renderer.domElement.style.cursor = hovered ? 'grab' : 'auto';
+    };
+    const handlePointerOut = () => {
+      hovered = false;
+      renderer.domElement.style.cursor = 'auto';
+    };
+    const handleClick = (e) => {
+      if (hitTestRing(e.clientX, e.clientY) && onResetRef.current) {
+        onResetRef.current();
+      }
+    };
+
+    renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+    renderer.domElement.addEventListener('pointerup', handlePointerUp);
+    renderer.domElement.addEventListener('pointerout', handlePointerOut);
+    renderer.domElement.addEventListener('click', handleClick);
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (!box || !box.width || !box.height) return;
+      camera.aspect = box.width / box.height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(box.width, box.height);
+    });
+    resizeObserver.observe(container);
+
+    // Three.js r186+ Timer (replaces deprecated THREE.Clock)
+    const timer = new THREE.Timer();
+    timer.connect(document);
+
+    let rafId;
+    const animate = (timestamp) => {
+      timer.update(timestamp);
+      const elapsedSec = timer.getElapsed();
+      const base = startTimeRef.current || 0;
+      const elapsed = base ? (Date.now() - base) / 1000 : 0;
+      let timeRatio = 1.0 - elapsed / DURATION;
+      if (timeRatio < 0) timeRatio = 0;
+
+      shaderMat.uniforms.uTimeRatio.value = timeRatio;
       const targetColor = new THREE.Color(
         timeRatio > 0.5 ? '#52B788' : timeRatio > 0.25 ? '#E8A33D' : '#DC2626'
       );
-      materialRef.current.uniforms.uColor.value.lerp(targetColor, 0.1);
-    }
+      shaderMat.uniforms.uColor.value.lerp(targetColor, 0.1);
 
-    if (groupRef.current) {
-      groupRef.current.rotation.z -= 0.002;
-      const targetScale = hovered ? 1.05 : 1;
-      groupRef.current.scale.lerp(
-        new THREE.Vector3(targetScale, targetScale, targetScale),
-        0.15
-      );
-    }
-  });
+      ringGroup.rotation.z -= 0.002;
+      floatGroup.position.y = Math.sin(elapsedSec * 2) * 0.25;
+      sparkles.rotation.y = elapsedSec * 0.08;
 
-  return (
-    <group
-      ref={groupRef}
-      rotation={[Math.PI / 6, 0, 0]}
-      onPointerOver={() => {
-        document.body.style.cursor = 'grab';
-        setHover(true);
-      }}
-      onPointerOut={() => {
-        document.body.style.cursor = 'auto';
-        setHover(false);
-      }}
-      onPointerDown={() => {
-        document.body.style.cursor = 'grabbing';
-      }}
-      onPointerUp={() => {
-        document.body.style.cursor = 'grab';
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
-        onReset();
-      }}
-    >
-      <mesh>
-        <torusGeometry args={[3.2, 0.35, 64, 128]} />
-        <meshPhysicalMaterial
-          color="#132920"
-          metalness={0.8}
-          roughness={0.22}
-          clearcoat={1.0}
-          clearcoatRoughness={0.08}
-        />
-      </mesh>
+      const s = hovered ? 1.05 : 1;
+      targetScaleVec.set(s, s, s);
+      ringGroup.scale.lerp(targetScaleVec, 0.15);
 
-      <mesh position={[0, 0, 0.36]}>
-        <torusGeometry args={[3.2, 0.11, 32, 128]} />
-        <shaderMaterial
-          ref={materialRef}
-          args={[
-            {
-              uniforms: {
-                uTimeRatio: { value: 1.0 },
-                uColor: { value: new THREE.Color('#52B788') },
-              },
-              vertexShader:
-                'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-              fragmentShader:
-                'uniform float uTimeRatio; uniform vec3 uColor; varying vec2 vUv; void main() { if (vUv.x > uTimeRatio) discard; gl_FragColor = vec4(uColor * 1.45, 1.0); }',
-              transparent: true,
-              side: THREE.DoubleSide,
-            },
-          ]}
-        />
-      </mesh>
+      controls.update();
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(animate);
+    };
+    rafId = requestAnimationFrame(animate);
 
-      <Sparkles
-        count={hovered ? 150 : 80}
-        scale={10}
-        size={hovered ? 5 : 3}
-        speed={0.4}
-        opacity={0.4}
-        color="#E8A33D"
-      />
-    </group>
-  );
-};
+    return () => {
+      cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('pointermove', handlePointerMove);
+      renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
+      renderer.domElement.removeEventListener('pointerup', handlePointerUp);
+      renderer.domElement.removeEventListener('pointerout', handlePointerOut);
+      renderer.domElement.removeEventListener('click', handleClick);
+      controls.dispose();
+      timer.disconnect();
+      timer.dispose();
+      outerGeom.dispose();
+      outerMat.dispose();
+      innerGeom.dispose();
+      shaderMat.dispose();
+      sparkleGeom.dispose();
+      sparkleMat.dispose();
+      renderer.dispose();
+    };
+  }, [startTimeRef, onFallback]);
+
+  return <div ref={containerRef} className="w-full h-full" />;
+}
 
 const formatTime = (seconds) => {
   const h = Math.floor(seconds / 3600);
@@ -166,6 +287,7 @@ export default function HeroLanding({
   skipReveal,
   onOpenAuth,
   onSelectDemoRole,
+  onResetDemo,
   currentUser = null,
   showDemo = false,
   onToggleDemo,
@@ -175,6 +297,7 @@ export default function HeroLanding({
   const [activeJourneyIdx, setActiveJourneyIdx] = useState(2);
   const [activeDemoRoute, setActiveDemoRoute] = useState(RESCUE_ROUTES[0]);
   const [useLowPowerRing, setUseLowPowerRing] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -320,33 +443,11 @@ export default function HeroLanding({
         <div className="relative z-20 w-[310px] h-[310px] sm:w-[480px] sm:h-[480px] lg:w-[660px] lg:h-[660px] flex items-center justify-center shrink-0">
           {!useLowPowerRing ? (
             <div className="absolute inset-0 z-0 drop-shadow-2xl">
-              <Canvas camera={{ position: [0, 0, 15], fov: 45 }} dpr={[1, 2]}>
-                <ambientLight intensity={1.5} color="#ffffff" />
-                <directionalLight position={[10, 20, 10]} intensity={3} />
-                <directionalLight position={[-10, -10, -10]} intensity={1.5} color="#E8A33D" />
-                <Environment resolution={256}>
-                  <Lightformer form="ring" intensity={2} position={[0, 5, 5]} scale={[6, 6, 1]} color="#52B788" />
-                  <Lightformer form="rect" intensity={1.5} position={[-5, -4, 4]} scale={[8, 4, 1]} color="#E8A33D" />
-                </Environment>
-                <Float speed={2} rotationIntensity={0.2} floatIntensity={0.3}>
-                  <CountdownRing startTimeRef={startTimeRef} onReset={handleReset} />
-                </Float>
-                <ContactShadows
-                  position={[0, -4.0, 0]}
-                  opacity={0.4}
-                  scale={15}
-                  blur={2.5}
-                  far={10}
-                  color="#0A1A14"
-                />
-                <OrbitControls
-                  enableZoom={false}
-                  enablePan={false}
-                  autoRotate
-                  autoRotateSpeed={1.0}
-                  makeDefault
-                />
-              </Canvas>
+              <CountdownRingCanvas
+                startTimeRef={startTimeRef}
+                onReset={handleReset}
+                onFallback={() => setUseLowPowerRing(true)}
+              />
             </div>
           ) : (
             <div className="w-64 h-64 rounded-full border-[10px] border-[#2D6A4F]/50 dark:border-[#52B788]/50 bg-[#ECE9DF] dark:bg-[#0A1A14] shadow-xl" />
@@ -464,7 +565,7 @@ export default function HeroLanding({
           </motion.article>
         </div>
 
-        {/* Subtle Role-Gated Admin Sign-In Strip */}
+        {/* Presentation Controls & Admin Demo Strip */}
         <div className="w-full max-w-5xl mt-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-6 py-4 rounded-3xl bg-[#E4E0D4] dark:bg-[#0A1A14]/80 border border-[#1B4332]/18 dark:border-[#52B788]/25 shadow-[0_10px_28px_-14px_rgba(27,67,50,0.15)] dark:shadow-lg">
             <div className="flex items-center gap-3.5">
@@ -472,43 +573,107 @@ export default function HeroLanding({
                 <ShieldCheck className="w-5 h-5 text-[#1B4332] dark:text-[#52B788]" />
               </div>
               <div>
-                <div className="text-xs font-bold uppercase tracking-widest text-[#1B4332] dark:text-[#74C69D]">
-                  Network Operations
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold uppercase tracking-widest text-[#1B4332] dark:text-[#74C69D]">
+                    Presentation Demo
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-[#DCECE1] dark:bg-[#1B4332] text-[#1B4332] dark:text-[#52B788] text-[10px] font-bold uppercase tracking-wider">
+                    Presentation Demo • Simulated local data
+                  </span>
                 </div>
-                <p className="text-xs sm:text-sm text-[#3E4C45] dark:text-stone-300">
-                  Authorized administrator login for partner verification, SLA alerts, and audit logs.
+                <p className="text-xs sm:text-sm text-[#3E4C45] dark:text-stone-300 mt-0.5">
+                  Preview partner approvals, dispute moderation, and restore sample rescue data anytime.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (currentUser?.role === 'admin') {
-                  setActivePersona('admin');
-                } else {
-                  onSelectDemoRole('admin');
-                }
-              }}
-              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#2D6A4F] dark:border-[#52B788]/40 text-[#F4F2EC] text-xs font-bold transition-colors cursor-pointer shrink-0"
-            >
-              {currentUser?.role === 'admin' ? 'Open Admin Console →' : 'Admin Sign In 🔒'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {onResetDemo && (
+                <button
+                  type="button"
+                  onClick={() => setShowResetModal(true)}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#ECE9DF] dark:bg-stone-800 hover:bg-amber-100 dark:hover:bg-[#E8A33D]/20 border border-[#1B4332]/20 dark:border-[#E8A33D]/40 text-[#18241F] dark:text-[#E8A33D] text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset Demo Data
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentUser?.role === 'admin') {
+                    setActivePersona('admin');
+                  } else {
+                    onSelectDemoRole('admin');
+                  }
+                }}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#2D6A4F] dark:border-[#52B788]/40 text-[#F4F2EC] text-xs font-bold transition-colors cursor-pointer shrink-0"
+              >
+                {currentUser?.role === 'admin' ? 'Open Admin Demo →' : 'Admin Demo →'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      {showResetModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="landing-reset-demo-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md bg-[#F4F2EC] dark:bg-[#0A1A14] border border-[#1B4332]/25 dark:border-stone-700 rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-[#E8A33D]/20 border border-amber-300 dark:border-[#E8A33D]/40 flex items-center justify-center shrink-0">
+                <RotateCcw className="w-5 h-5 text-amber-800 dark:text-[#E8A33D]" />
+              </div>
+              <div>
+                <h3
+                  id="landing-reset-demo-title"
+                  className="font-display font-bold text-lg text-[#18241F] dark:text-white"
+                >
+                  Reset presentation demo data?
+                </h3>
+                <p className="text-xs text-[#5A6660] dark:text-stone-300 mt-1 leading-relaxed">
+                  Restores sample listings, shelter capacity, approvals, and rescue history back to the clean starting state.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowResetModal(false)}
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#E4E0D4] dark:bg-stone-800 border border-[#1B4332]/20 dark:border-stone-700 text-xs font-bold text-[#18241F] dark:text-stone-200 hover:bg-[#DDD8C8] dark:hover:bg-stone-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowResetModal(false);
+                  if (onResetDemo) onResetDemo();
+                }}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#52B788]/40 text-xs font-bold text-white cursor-pointer"
+              >
+                Confirm Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stage 4: Optional Platform Demo Gateway */}
       <section className="max-w-5xl mx-auto px-6 pb-10">
         <div className="border-t border-b border-[#1B4332]/15 dark:border-stone-800 py-8 pr-14 lg:pr-0 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="space-y-1.5">
             <span className="text-[11px] font-bold uppercase tracking-[0.22em] text-reserve-dark dark:text-[#52B788]">
-              Optional Platform Demo
+              Presentation Demo • Simulated local data
             </span>
             <h3 className="font-display font-black text-2xl sm:text-3xl text-stone-900 dark:text-white">
-              Inspect live network, impact &amp; safety guarantees
+              Inspect sample network, impact &amp; safety guarantees
             </h3>
             <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400">
-              Interactive 3D rescue topology, live meals saved, pilot bakery case study, and trust controls.
+              Interactive 3D rescue topology, sample meals saved, pilot bakery case study, and trust controls.
             </p>
           </div>
           <button
@@ -548,7 +713,7 @@ export default function HeroLanding({
             transition={{ duration: 0.35 }}
             className="scroll-mt-20 pt-4"
           >
-            {/* Optional Demo Part 1: Scroll-driven Live Impact Metrics */}
+            {/* Optional Demo Part 1: Scroll-driven Sample Impact Metrics */}
             <ScrollImpactMetricsGroup metrics={IMPACT_METRICS} />
 
             {/* Optional Demo Part 2: Interactive 3D Food Rescue Network + 4-Step Visual Story */}
@@ -556,7 +721,7 @@ export default function HeroLanding({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-5 space-y-4">
             <span className="inline-block py-1.5 px-3.5 rounded-full bg-reserve-dark/10 dark:bg-[#1B4332]/70 text-reserve-dark dark:text-[#52B788] font-bold text-xs uppercase tracking-widest">
-              Live Dispatch Topology
+              Presentation Demo • Simulated local data
             </span>
             <h2 className="font-display font-black text-3xl sm:text-4xl text-stone-900 dark:text-white leading-tight">
               Predict surplus → Post food → AI matches an NGO → Food is rescued.

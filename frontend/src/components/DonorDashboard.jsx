@@ -16,7 +16,12 @@ import {
   Zap,
   History,
 } from 'lucide-react';
-import { ACTIVE_DONOR_PROFILE } from '../data/mockReServeData';
+import {
+  ACTIVE_DONOR_PROFILE,
+  defaultPackagingForFoodType,
+  defaultStorageForFoodType,
+  formatStorageTempLabel,
+} from '../data/mockReServeData';
 import { UrgencyOrb3D } from './RescueNetwork3D';
 
 const QUICK_TEMPLATES = [
@@ -24,6 +29,8 @@ const QUICK_TEMPLATES = [
     label: 'Evening Bakery Box',
     title: 'Assorted Sourdough & Croissant Trays',
     food_type: 'bakery',
+    storage_temp: 'ambient',
+    packaging_condition: 'sealed_crates',
     qty: 35,
     expiry_hrs: 4,
   },
@@ -31,6 +38,8 @@ const QUICK_TEMPLATES = [
     label: 'Buffet Pan Excess',
     title: 'Dal Tadka, Steamed Rice & Mixed Veg',
     food_type: 'cooked_meals',
+    storage_temp: 'hot_65c',
+    packaging_condition: 'sealed_containers',
     qty: 50,
     expiry_hrs: 2.5,
   },
@@ -38,6 +47,8 @@ const QUICK_TEMPLATES = [
     label: 'Urgent Hot Batch',
     title: 'Freshly Prepared Paneer & Roti Pack',
     food_type: 'cooked_meals',
+    storage_temp: 'hot_65c',
+    packaging_condition: 'sealed_containers',
     qty: 25,
     expiry_hrs: 1.2,
   },
@@ -153,6 +164,8 @@ export default function DonorDashboard({
         prep_hrs: 1,
         expiry_hrs: expNum,
         dietary_flags: ['vegetarian'],
+        storage_temp: defaultStorageForFoodType(quickFoodType),
+        packaging_condition: defaultPackagingForFoodType(quickFoodType),
       });
       setQuickTitle('');
     } catch (err) {
@@ -255,7 +268,7 @@ export default function DonorDashboard({
             {savings.totalMeals}
           </div>
           <p className="text-xs text-reserve-primary dark:text-[#52B788] mt-1 font-semibold">
-            Pilot + live batches
+            Pilot + simulated session batches
           </p>
         </div>
 
@@ -824,7 +837,7 @@ export default function DonorDashboard({
                           )}
                           {item.storage_temp && (
                             <span className="px-2 py-0.5 rounded bg-[#DFDBD0] dark:bg-stone-900 text-[#3E4C45] dark:text-stone-300">
-                              {item.storage_temp.replace('_', ' ')}
+                              {formatStorageTempLabel(item.storage_temp)}
                             </span>
                           )}
                           {item.allergens?.map((alg) => (

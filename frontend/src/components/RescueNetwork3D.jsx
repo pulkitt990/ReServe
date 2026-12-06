@@ -1,7 +1,6 @@
-import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { Line, OrbitControls } from '@react-three/drei';
+import React, { Component, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   CheckCircle2,
   Cpu,
@@ -87,7 +86,7 @@ const SCENE_NODES = [
   },
 ];
 
-// Abstract low-poly architectural blocks (subtle neighborhood context, zero cartoon clutter)
+// Abstract low-poly architectural blocks (subtle neighborhood context)
 const NEIGHBORHOOD_BLOCKS = [
   { pos: [-1.4, 0.16, 2.2], size: [1.1, 0.32, 0.7] },
   { pos: [-3.3, 0.22, -0.1], size: [0.65, 0.44, 0.9] },
@@ -115,327 +114,544 @@ class WebGLErrorBoundary extends Component {
   }
 }
 
-function buildArcPoints(fromPos, toPos, height = 1.15, steps = 32) {
+function buildCurve(fromPos, toPos, height = 1.15) {
   const start = new THREE.Vector3(...fromPos);
   const end = new THREE.Vector3(...toPos);
   const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
   mid.y += height;
-  const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-  return {
-    curve,
-    points: curve.getPoints(steps).map((p) => [p.x, p.y, p.z]),
-  };
+  return new THREE.QuadraticBezierCurve3(start, mid, end);
 }
 
-// Animated surplus food crate gliding along confirmed rescue routes
-function MovingDeliveryCrate({ curve, color, speed = 0.28 }) {
-  const groupRef = useRef(null);
-  const progressRef = useRef(0);
-  useFrame((_, delta) => {
-    if (!groupRef.current) return;
-    progressRef.current = (progressRef.current + Math.min(delta, 0.05) * speed) % 1;
-    const t = progressRef.current;
-    const pos = curve.getPoint(t);
-    const tangent = curve.getTangent(t);
-    groupRef.current.position.copy(pos);
-    groupRef.current.rotation.y = Math.atan2(tangent.x, tangent.z);
-  });
-  return (
-    <group ref={groupRef}>
-      <mesh>
-        <boxGeometry args={[0.24, 0.2, 0.24]} />
-        <meshStandardMaterial color="#E8A33D" emissive="#E8A33D" emissiveIntensity={0.85} />
-      </mesh>
-      <mesh position={[0, 0.14, 0]}>
-        <sphereGeometry args={[0.07, 12, 12]} />
-        <meshBasicMaterial color={color} />
-      </mesh>
-    </group>
-  );
-}
-
-// Rotating ReServe AI Intelligence Hub core
-function AIDispatchNode({ node, isSelected, isDark, onInspect }) {
-  const crystalRef = useRef(null);
-  useFrame((_, delta) => {
-    if (crystalRef.current) {
-      crystalRef.current.rotation.y += delta * 0.7;
+function disposeObjectTree(root) {
+  root.traverse((obj) => {
+    if (obj.geometry) {
+      obj.geometry.dispose();
+    }
+    if (obj.material) {
+      if (Array.isArray(obj.material)) {
+        obj.material.forEach((mat) => mat.dispose());
+      } else {
+        obj.material.dispose();
+      }
     }
   });
-
-  const prismColor = isDark ? '#52B788' : '#2D6A4F';
-
-  return (
-    <group
-      position={node.pos}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        document.body.style.cursor = 'pointer';
-        onInspect(node.id);
-      }}
-      onPointerOut={() => {
-        document.body.style.cursor = 'auto';
-      }}
-      onClick={(e) => {
-        e.stopPropagation();
-        onInspect(node.id);
-      }}
-    >
-      {/* Architectural plinth */}
-      <mesh position={[0, -0.22, 0]}>
-        <cylinderGeometry args={[0.42, 0.5, 0.24, 6]} />
-        <meshStandardMaterial color={isDark ? '#10291F' : '#1B4332'} metalness={0.45} roughness={0.35} />
-      </mesh>
-      {/* Floating AI intelligence prism */}
-      <mesh ref={crystalRef} position={[0, 0.22, 0]}>
-        <octahedronGeometry args={[0.3, 0]} />
-        <meshStandardMaterial
-          color={prismColor}
-          emissive={prismColor}
-          emissiveIntensity={isSelected ? 1.15 : 0.65}
-          wireframe={!isSelected}
-        />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.34, 0]}>
-        <ringGeometry args={[0.52, isSelected ? 0.72 : 0.62, 32]} />
-        <meshBasicMaterial color={prismColor} transparent opacity={isSelected ? 0.9 : 0.5} side={THREE.DoubleSide} />
-      </mesh>
-    </group>
-  );
 }
 
-function FoodRescueRouteScene({
+function FoodRescueRouteCanvas({
   activeRouteId,
   confirmedRoutes,
   inspectedNodeId,
   isDark,
   onSelectRoute,
   onInspectNode,
+  onWebGLFailure,
 }) {
-  const aiNode = SCENE_NODES.find((n) => n.id === 'ai-hub');
+  const containerRef = useRef(null);
+  const stateRef = useRef({
+    activeRouteId,
+    confirmedRoutes,
+    inspectedNodeId,
+    isDark,
+    onSelectRoute,
+    onInspectNode,
+  });
 
-  const routeArcs = useMemo(
-    () =>
-      RESCUE_ROUTES.map((route) => {
-        const fromNode = SCENE_NODES.find((n) => n.id === route.from);
-        const toNode = SCENE_NODES.find((n) => n.id === route.to);
-        const isActive = route.id === activeRouteId;
-        const primary = buildArcPoints(fromNode.pos, toNode.pos, isActive ? 1.35 : 0.95);
-        const signalIn = buildArcPoints(fromNode.pos, aiNode.pos, 0.55, 18);
-        return {
-          route,
-          primary,
-          signalIn,
-          isActive,
-        };
-      }),
-    [activeRouteId, aiNode.pos]
-  );
+  useEffect(() => {
+    stateRef.current = {
+      activeRouteId,
+      confirmedRoutes,
+      inspectedNodeId,
+      isDark,
+      onSelectRoute,
+      onInspectNode,
+    };
+  }, [activeRouteId, confirmedRoutes, inspectedNodeId, isDark, onSelectRoute, onInspectNode]);
 
-  return (
-    <>
-      <ambientLight intensity={isDark ? 0.75 : 1.05} />
-      <directionalLight position={[6, 11, 5]} intensity={isDark ? 1.35 : 1.2} color={isDark ? '#D8F3DC' : '#FFFBF0'} />
-      <pointLight position={[0, 2.5, 0.5]} intensity={isDark ? 1.4 : 0.75} color={isDark ? '#52B788' : '#2D6A4F'} />
+  const sceneRefs = useRef(null);
 
-      {/* Ground Plane + Architectural Neighborhood Corridors */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <planeGeometry args={[12, 9]} />
-        <meshStandardMaterial color={isDark ? '#06110C' : '#EAE7DD'} roughness={0.92} metalness={0.05} />
-      </mesh>
-      <gridHelper
-        args={[11, 16, isDark ? '#17402F' : '#B5C5B9', isDark ? '#0C2118' : '#D5DDD5']}
-        position={[0, 0.0, 0]}
-      />
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
 
-      {/* Low-poly abstract neighborhood blocks */}
-      {NEIGHBORHOOD_BLOCKS.map((blk, i) => (
-        <mesh key={i} position={blk.pos}>
-          <boxGeometry args={blk.size} />
-          <meshStandardMaterial
-            color={isDark ? '#0D2219' : '#D4DBD3'}
-            metalness={isDark ? 0.2 : 0.08}
-            roughness={0.75}
-          />
-        </mesh>
-      ))}
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      if (onWebGLFailure) onWebGLFailure();
+      return undefined;
+    }
 
-      {/* Three Meaningful Node Types */}
-      {SCENE_NODES.map((node) => {
-        if (node.kind === 'ai') {
-          return (
-            <AIDispatchNode
-              key={node.id}
-              node={node}
-              isSelected={inspectedNodeId === node.id}
-              isDark={isDark}
-              onInspect={onInspectNode}
-            />
+    const width = Math.max(container.clientWidth, 320);
+    const height = Math.max(container.clientHeight, 260);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setSize(width, height);
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+    camera.position.set(0, 4.6, 6.4);
+
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight('#D8F3DC', 1.35);
+    dirLight.position.set(6, 11, 5);
+    scene.add(dirLight);
+
+    const pointLight = new THREE.PointLight('#52B788', 1.3, 18);
+    pointLight.position.set(0, 2.5, 0.5);
+    scene.add(pointLight);
+
+    const groundMat = new THREE.MeshStandardMaterial({
+      color: '#06110C',
+      roughness: 0.92,
+      metalness: 0.05,
+    });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 9), groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.02;
+    scene.add(ground);
+
+    let grid = new THREE.GridHelper(11, 16, '#17402F', '#0C2118');
+    scene.add(grid);
+
+    const blockMat = new THREE.MeshStandardMaterial({
+      color: '#0D2219',
+      metalness: 0.2,
+      roughness: 0.75,
+    });
+    NEIGHBORHOOD_BLOCKS.forEach((blk) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...blk.size), blockMat);
+      mesh.position.set(...blk.pos);
+      scene.add(mesh);
+    });
+
+    const clickableTargets = [];
+    const nodeEntries = {};
+    let crystalMesh = null;
+
+    const aiNode = SCENE_NODES.find((n) => n.id === 'ai-hub');
+
+    SCENE_NODES.forEach((node) => {
+      const group = new THREE.Group();
+      group.position.set(...node.pos);
+      group.userData.nodeId = node.id;
+
+      if (node.kind === 'ai') {
+        const plinthMat = new THREE.MeshStandardMaterial({
+          color: '#10291F',
+          metalness: 0.45,
+          roughness: 0.35,
+        });
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 0.24, 6), plinthMat);
+        plinth.position.y = -0.22;
+        plinth.userData.nodeId = node.id;
+        group.add(plinth);
+
+        const crystalMat = new THREE.MeshStandardMaterial({
+          color: '#52B788',
+          emissive: '#52B788',
+          emissiveIntensity: 0.75,
+          wireframe: true,
+        });
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.3, 0), crystalMat);
+        crystal.position.y = 0.22;
+        crystal.userData.nodeId = node.id;
+        crystalMesh = crystal;
+        group.add(crystal);
+
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: '#52B788',
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.68, 32), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.34;
+        ring.userData.nodeId = node.id;
+        group.add(ring);
+
+        nodeEntries[node.id] = { kind: 'ai', plinthMat, crystalMat, ringMat, ring };
+      } else if (node.kind === 'donor') {
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: '#132B21',
+          metalness: 0.25,
+          roughness: 0.48,
+        });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.52), bodyMat);
+        body.userData.nodeId = node.id;
+        group.add(body);
+
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: '#E8A33D',
+          emissive: '#E8A33D',
+          emissiveIntensity: 0.3,
+        });
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.08, 0.6), roofMat);
+        roof.position.y = 0.26;
+        roof.userData.nodeId = node.id;
+        group.add(roof);
+
+        const crateMat = new THREE.MeshStandardMaterial({
+          color: '#E8A33D',
+          emissive: '#E8A33D',
+          emissiveIntensity: 0.35,
+        });
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.18, 0.2), crateMat);
+        crate.position.set(0.38, -0.1, 0.25);
+        crate.userData.nodeId = node.id;
+        group.add(crate);
+
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: '#E8A33D',
+          transparent: true,
+          opacity: 0.6,
+          side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.62, 32), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.32;
+        ring.visible = false;
+        ring.userData.nodeId = node.id;
+        group.add(ring);
+
+        nodeEntries[node.id] = { kind: 'donor', bodyMat, roofMat, crateMat, ringMat, ring };
+      } else {
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: '#10271E',
+          metalness: 0.25,
+          roughness: 0.45,
+        });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.45, 8), bodyMat);
+        body.position.y = -0.05;
+        body.userData.nodeId = node.id;
+        group.add(body);
+
+        const roofMat = new THREE.MeshStandardMaterial({
+          color: '#52B788',
+          emissive: '#52B788',
+          emissiveIntensity: 0.3,
+        });
+        const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.42, 0.18, 8), roofMat);
+        roof.position.y = 0.24;
+        roof.userData.nodeId = node.id;
+        group.add(roof);
+
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: '#52B788',
+          transparent: true,
+          opacity: 0.6,
+          side: THREE.DoubleSide,
+        });
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.48, 0.62, 32), ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = -0.32;
+        ring.visible = false;
+        ring.userData.nodeId = node.id;
+        group.add(ring);
+
+        nodeEntries[node.id] = { kind: 'ngo', bodyMat, roofMat, ringMat, ring };
+      }
+
+      scene.add(group);
+      group.traverse((child) => {
+        if (child.isMesh) clickableTargets.push(child);
+      });
+    });
+
+    const routeEntries = {};
+    RESCUE_ROUTES.forEach((route) => {
+      const fromNode = SCENE_NODES.find((n) => n.id === route.from);
+      const toNode = SCENE_NODES.find((n) => n.id === route.to);
+      const signalCurve = buildCurve(fromNode.pos, aiNode.pos, 0.55);
+      const primaryCurve = buildCurve(fromNode.pos, toNode.pos, 1.25);
+
+      const signalGeom = new THREE.BufferGeometry().setFromPoints(signalCurve.getPoints(20));
+      const signalMat = new THREE.LineDashedMaterial({
+        color: '#74C69D',
+        dashSize: 0.18,
+        gapSize: 0.14,
+        transparent: true,
+        opacity: 0.45,
+      });
+      const signalLine = new THREE.Line(signalGeom, signalMat);
+      signalLine.computeLineDistances();
+      scene.add(signalLine);
+
+      const primaryMat = new THREE.MeshStandardMaterial({
+        color: route.color,
+        emissive: route.color,
+        emissiveIntensity: 0.35,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const primaryTube = new THREE.Mesh(
+        new THREE.TubeGeometry(primaryCurve, 36, 0.032, 8, false),
+        primaryMat
+      );
+      primaryTube.userData.routeId = route.id;
+      scene.add(primaryTube);
+      clickableTargets.push(primaryTube);
+
+      const crateGroup = new THREE.Group();
+      const crateMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.2, 0.24),
+        new THREE.MeshStandardMaterial({
+          color: '#E8A33D',
+          emissive: '#E8A33D',
+          emissiveIntensity: 0.85,
+        })
+      );
+      const orbMat = new THREE.MeshBasicMaterial({ color: route.color });
+      const orbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 12), orbMat);
+      orbMesh.position.y = 0.14;
+      crateGroup.add(crateMesh, orbMesh);
+      crateGroup.visible = false;
+      scene.add(crateGroup);
+
+      routeEntries[route.id] = {
+        route,
+        primaryCurve,
+        signalMat,
+        primaryMat,
+        primaryTube,
+        crateGroup,
+        orbMat,
+        progress: 0,
+      };
+    });
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableZoom = false;
+    controls.enablePan = false;
+    controls.maxPolarAngle = Math.PI / 2.25;
+    controls.minPolarAngle = Math.PI / 4.8;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.35;
+
+    const syncThemeAndSelection = () => {
+      const {
+        activeRouteId: curRouteId,
+        confirmedRoutes: curConfirmed,
+        inspectedNodeId: curInspected,
+        isDark: curDark,
+      } = stateRef.current;
+
+      ambientLight.intensity = curDark ? 0.75 : 1.05;
+      dirLight.color.set(curDark ? '#D8F3DC' : '#FFFBF0');
+      dirLight.intensity = curDark ? 1.35 : 1.2;
+      pointLight.color.set(curDark ? '#52B788' : '#2D6A4F');
+      pointLight.intensity = curDark ? 1.4 : 0.75;
+      groundMat.color.set(curDark ? '#06110C' : '#EAE7DD');
+      blockMat.color.set(curDark ? '#0D2219' : '#D4DBD3');
+      blockMat.metalness = curDark ? 0.2 : 0.08;
+
+      scene.remove(grid);
+      grid.geometry.dispose();
+      grid.material.dispose();
+      grid = new THREE.GridHelper(
+        11,
+        16,
+        curDark ? '#17402F' : '#B5C5B9',
+        curDark ? '#0C2118' : '#D5DDD5'
+      );
+      scene.add(grid);
+
+      const activeRoute = RESCUE_ROUTES.find((r) => r.id === curRouteId);
+      Object.entries(nodeEntries).forEach(([nodeId, entry]) => {
+        const isInspected = curInspected === nodeId;
+        const isEndpoint = activeRoute?.from === nodeId || activeRoute?.to === nodeId;
+        if (entry.kind === 'ai') {
+          const prismColor = curDark ? '#52B788' : '#2D6A4F';
+          entry.plinthMat.color.set(curDark ? '#10291F' : '#1B4332');
+          entry.crystalMat.color.set(prismColor);
+          entry.crystalMat.emissive.set(prismColor);
+          entry.crystalMat.emissiveIntensity = isInspected ? 1.15 : 0.65;
+          entry.crystalMat.wireframe = !isInspected;
+          entry.ringMat.color.set(prismColor);
+          entry.ringMat.opacity = isInspected ? 0.9 : 0.5;
+        } else if (entry.kind === 'donor') {
+          const accent = curDark ? '#E8A33D' : '#D97706';
+          entry.bodyMat.color.set(
+            curDark
+              ? isInspected || isEndpoint
+                ? '#274E3D'
+                : '#132B21'
+              : isInspected || isEndpoint
+              ? '#3E4B44'
+              : '#2A352F'
           );
+          entry.roofMat.color.set(accent);
+          entry.roofMat.emissive.set(accent);
+          entry.crateMat.color.set(accent);
+          entry.crateMat.emissive.set(accent);
+          entry.crateMat.emissiveIntensity = isInspected || isEndpoint ? 0.65 : 0.3;
+          entry.ringMat.color.set(accent);
+          entry.ringMat.opacity = isInspected ? 0.95 : 0.6;
+          entry.ring.visible = isInspected || isEndpoint;
+        } else {
+          const accent = curDark ? '#52B788' : '#1B4332';
+          entry.bodyMat.color.set(
+            curDark
+              ? isInspected || isEndpoint
+                ? '#1F4D3A'
+                : '#10271E'
+              : isInspected || isEndpoint
+              ? '#2D6A4F'
+              : '#1B4332'
+          );
+          entry.roofMat.color.set(curDark ? '#52B788' : '#2D6A4F');
+          entry.roofMat.emissive.set(curDark ? '#52B788' : '#1B4332');
+          entry.roofMat.emissiveIntensity = isInspected || isEndpoint ? 0.5 : 0.2;
+          entry.ringMat.color.set(accent);
+          entry.ringMat.opacity = isInspected ? 0.95 : 0.6;
+          entry.ring.visible = isInspected || isEndpoint;
         }
+      });
 
-        const isDonor = node.kind === 'donor';
-        const isInspected = inspectedNodeId === node.id;
-        const activeRoute = RESCUE_ROUTES.find((r) => r.id === activeRouteId);
-        const isRouteEndpoint = activeRoute?.from === node.id || activeRoute?.to === node.id;
-        const accent = isDonor ? (isDark ? '#E8A33D' : '#D97706') : isDark ? '#52B788' : '#1B4332';
+      Object.values(routeEntries).forEach((entry) => {
+        const isActive = entry.route.id === curRouteId;
+        const isConfirmed = !!curConfirmed[entry.route.id];
+        const lightColor = entry.route.color === '#E8A33D' ? '#D97706' : '#2D6A4F';
+        const routeColor = curDark ? entry.route.color : lightColor;
 
-        return (
-          <group
-            key={node.id}
-            position={node.pos}
-            onPointerOver={(e) => {
-              e.stopPropagation();
-              document.body.style.cursor = 'pointer';
-              onInspectNode(node.id);
-            }}
-            onPointerOut={() => {
-              document.body.style.cursor = 'auto';
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onInspectNode(node.id);
-            }}
-          >
-            {isDonor ? (
-              <>
-                <mesh>
-                  <boxGeometry args={[0.56, 0.44, 0.52]} />
-                  <meshStandardMaterial
-                    color={
-                      isDark
-                        ? isInspected || isRouteEndpoint
-                          ? '#274E3D'
-                          : '#132B21'
-                        : isInspected || isRouteEndpoint
-                        ? '#3E4B44'
-                        : '#2A352F'
-                    }
-                    metalness={0.25}
-                    roughness={0.48}
-                  />
-                </mesh>
-                <mesh position={[0, 0.26, 0]}>
-                  <boxGeometry args={[0.64, 0.08, 0.6]} />
-                  <meshStandardMaterial color={accent} emissive={accent} emissiveIntensity={isDark ? 0.3 : 0.18} />
-                </mesh>
-                <mesh position={[0.38, -0.1, 0.25]}>
-                  <boxGeometry args={[0.2, 0.18, 0.2]} />
-                  <meshStandardMaterial
-                    color={accent}
-                    emissive={accent}
-                    emissiveIntensity={isInspected || isRouteEndpoint ? 0.65 : 0.3}
-                  />
-                </mesh>
-              </>
-            ) : (
-              <>
-                <mesh position={[0, -0.05, 0]}>
-                  <cylinderGeometry args={[0.38, 0.44, 0.45, 8]} />
-                  <meshStandardMaterial
-                    color={
-                      isDark
-                        ? isInspected || isRouteEndpoint
-                          ? '#1F4D3A'
-                          : '#10271E'
-                        : isInspected || isRouteEndpoint
-                        ? '#2D6A4F'
-                        : '#1B4332'
-                    }
-                    metalness={0.25}
-                    roughness={0.45}
-                  />
-                </mesh>
-                <mesh position={[0, 0.24, 0]}>
-                  <cylinderGeometry args={[0.26, 0.42, 0.18, 8]} />
-                  <meshStandardMaterial
-                    color={isDark ? '#52B788' : '#2D6A4F'}
-                    emissive={isDark ? '#52B788' : '#1B4332'}
-                    emissiveIntensity={isInspected || isRouteEndpoint ? 0.5 : 0.2}
-                  />
-                </mesh>
-              </>
-            )}
+        entry.signalMat.color.set(curDark ? '#74C69D' : '#2D6A4F');
+        entry.signalMat.opacity = isActive ? 0.65 : 0.22;
 
-            {(isInspected || isRouteEndpoint) && (
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.32, 0]}>
-                <ringGeometry args={[0.48, 0.62, 32]} />
-                <meshBasicMaterial
-                  color={accent}
-                  transparent
-                  opacity={isInspected ? 0.95 : 0.6}
-                  side={THREE.DoubleSide}
-                />
-              </mesh>
-            )}
-          </group>
+        entry.primaryMat.color.set(
+          isActive ? routeColor : curDark ? '#22523D' : '#96ABA0'
         );
-      })}
-
-      {/* Routes + Moving Delivery Crate */}
-      {routeArcs.map(({ route, primary, signalIn, isActive }) => {
-        const isConfirmed = !!confirmedRoutes[route.id];
-        const lightColor = route.color === '#E8A33D' ? '#D97706' : '#2D6A4F';
-        const routeColor = isDark ? route.color : lightColor;
-
-        return (
-          <group
-            key={route.id}
-            onPointerOver={(e) => {
-              e.stopPropagation();
-              document.body.style.cursor = 'pointer';
-            }}
-            onPointerOut={() => {
-              document.body.style.cursor = 'auto';
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelectRoute(route.id);
-            }}
-          >
-            <Line
-              points={signalIn.points}
-              color={isDark ? '#74C69D' : '#2D6A4F'}
-              lineWidth={isActive ? 1.5 : 0.8}
-              dashed
-              dashSize={0.18}
-              gapSize={0.14}
-              transparent
-              opacity={isActive ? 0.65 : 0.22}
-            />
-
-            <Line
-              points={primary.points}
-              color={isActive ? routeColor : isDark ? '#22523D' : '#96ABA0'}
-              lineWidth={isActive ? 3.5 : 1.5}
-              dashed={!isConfirmed}
-              dashSize={0.28}
-              gapSize={0.16}
-              transparent
-              opacity={isActive ? 0.95 : 0.55}
-            />
-
-            {isConfirmed && (
-              <MovingDeliveryCrate
-                curve={primary.curve}
-                color={routeColor}
-                speed={isActive ? 0.28 : 0.16}
-              />
-            )}
-          </group>
+        entry.primaryMat.emissive.set(
+          isActive ? routeColor : curDark ? '#123325' : '#64796D'
         );
-      })}
+        entry.primaryMat.emissiveIntensity = isActive ? 0.6 : 0.15;
+        entry.primaryMat.opacity = isActive ? 0.95 : isConfirmed ? 0.65 : 0.4;
+        entry.primaryTube.scale.setScalar(1);
+        entry.orbMat.color.set(routeColor);
+        entry.crateGroup.visible = isConfirmed;
+      });
+    };
 
-      <OrbitControls
-        enableZoom={false}
-        enablePan={false}
-        maxPolarAngle={Math.PI / 2.25}
-        minPolarAngle={Math.PI / 4.8}
-        autoRotate
-        autoRotateSpeed={0.35}
-      />
-    </>
-  );
+    sceneRefs.current = { syncThemeAndSelection };
+    syncThemeAndSelection();
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    const updatePointer = (clientX, clientY) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const handlePointerMove = (e) => {
+      updatePointer(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableTargets, false);
+      if (hits.length > 0) {
+        renderer.domElement.style.cursor = 'pointer';
+        const hitData = hits[0].object.userData;
+        if (hitData.nodeId && stateRef.current.onInspectNode) {
+          stateRef.current.onInspectNode(hitData.nodeId);
+        }
+      } else {
+        renderer.domElement.style.cursor = 'grab';
+      }
+    };
+
+    const handlePointerOut = () => {
+      renderer.domElement.style.cursor = 'auto';
+    };
+
+    const handleClick = (e) => {
+      updatePointer(e.clientX, e.clientY);
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableTargets, false);
+      if (hits.length > 0) {
+        const hitData = hits[0].object.userData;
+        if (hitData.nodeId && stateRef.current.onInspectNode) {
+          stateRef.current.onInspectNode(hitData.nodeId);
+        } else if (hitData.routeId && stateRef.current.onSelectRoute) {
+          stateRef.current.onSelectRoute(hitData.routeId);
+        }
+      }
+    };
+
+    renderer.domElement.addEventListener('pointermove', handlePointerMove);
+    renderer.domElement.addEventListener('pointerout', handlePointerOut);
+    renderer.domElement.addEventListener('click', handleClick);
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      if (!box || !box.width || !box.height) return;
+      camera.aspect = box.width / box.height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(box.width, box.height);
+    });
+    resizeObserver.observe(container);
+
+    // Three.js r186+ Timer (replaces deprecated THREE.Clock)
+    const timer = new THREE.Timer();
+    timer.connect(document);
+
+    let rafId;
+    const animate = (timestamp) => {
+      timer.update(timestamp);
+      const delta = Math.min(timer.getDelta(), 0.05);
+
+      if (crystalMesh) {
+        crystalMesh.rotation.y += delta * 0.7;
+      }
+
+      const curRouteId = stateRef.current.activeRouteId;
+      Object.values(routeEntries).forEach((entry) => {
+        if (!entry.crateGroup.visible) return;
+        const speed = entry.route.id === curRouteId ? 0.28 : 0.16;
+        entry.progress = (entry.progress + delta * speed) % 1;
+        const pos = entry.primaryCurve.getPoint(entry.progress);
+        const tangent = entry.primaryCurve.getTangent(entry.progress);
+        entry.crateGroup.position.copy(pos);
+        entry.crateGroup.rotation.y = Math.atan2(tangent.x, tangent.z);
+      });
+
+      controls.update();
+      renderer.render(scene, camera);
+      rafId = requestAnimationFrame(animate);
+    };
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('pointermove', handlePointerMove);
+      renderer.domElement.removeEventListener('pointerout', handlePointerOut);
+      renderer.domElement.removeEventListener('click', handleClick);
+      controls.dispose();
+      timer.disconnect();
+      timer.dispose();
+      disposeObjectTree(scene);
+      renderer.dispose();
+      sceneRefs.current = null;
+    };
+  }, [onWebGLFailure]);
+
+  useEffect(() => {
+    if (sceneRefs.current) {
+      sceneRefs.current.syncThemeAndSelection();
+    }
+  }, [activeRouteId, confirmedRoutes, inspectedNodeId, isDark]);
+
+  return <div ref={containerRef} className="w-full h-full" />;
 }
 
 // Lightweight animated 2D neighborhood network view preserving every node, crate motion & inspection
@@ -451,15 +667,20 @@ function Network2DView({
   const aiNode = SCENE_NODES.find((n) => n.id === 'ai-hub');
 
   useEffect(() => {
+    const timer = new THREE.Timer();
+    timer.connect(document);
     let rafId;
-    const start = performance.now();
     const step = (now) => {
-      const elapsed = (now - start) / 1000;
-      setCratePhase((elapsed * 0.28) % 1);
+      timer.update(now);
+      setCratePhase((timer.getElapsed() * 0.28) % 1);
       rafId = requestAnimationFrame(step);
     };
     rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      timer.disconnect();
+      timer.dispose();
+    };
   }, []);
 
   const quadPoint = (from, to, t) => {
@@ -473,192 +694,162 @@ function Network2DView({
   };
 
   return (
-    <div
-      className={`relative w-full h-full flex items-center justify-center px-3 pt-16 pb-12 sm:pt-14 sm:pb-12 select-none ${
-        isDark ? 'bg-[#06110C]' : 'bg-[#EAE7DD]'
-      }`}
+    <svg
+      viewBox="0 0 100 100"
+      className="w-full h-full select-none"
+      role="img"
+      aria-label="2D food rescue dispatch route network"
     >
-      <svg
-        viewBox="0 -4 100 94"
-        className="w-full h-full select-none"
-        role="img"
-        aria-label="Low-power 2D Food Rescue Route Network"
-      >
-        {/* Subtle stylized neighborhood street grid & low-poly blocks */}
-        <g stroke={isDark ? '#10291E' : '#C9D5CC'} strokeWidth="0.35">
-          <line x1="8" y1="25" x2="92" y2="25" />
-          <line x1="8" y1="50" x2="92" y2="50" />
-          <line x1="8" y1="70" x2="92" y2="70" />
-          <line x1="25" y1="6" x2="25" y2="80" />
-          <line x1="50" y1="6" x2="50" y2="80" />
-          <line x1="75" y1="6" x2="75" y2="80" />
-        </g>
+      <defs>
+        <pattern id="grid2d-network" width="10" height="10" patternUnits="userSpaceOnUse">
+          <path
+            d="M 10 0 L 0 0 0 10"
+            fill="none"
+            stroke={isDark ? 'rgba(82, 183, 136, 0.08)' : 'rgba(27, 67, 50, 0.09)'}
+            strokeWidth="0.35"
+          />
+        </pattern>
+      </defs>
 
-        <g
-          fill={isDark ? '#0C2118' : '#D9E0D8'}
-          stroke={isDark ? '#153728' : '#BCC9BF'}
-          strokeWidth="0.3"
-        >
-          <rect x="28" y="28" width="9" height="6" rx="0.8" />
-          <rect x="61" y="29" width="8" height="7" rx="0.8" />
-          <rect x="30" y="61" width="10" height="6" rx="0.8" />
-          <rect x="60" y="62" width="9" height="5" rx="0.8" />
-        </g>
+      <rect width="100" height="100" fill={isDark ? '#06110C' : '#EAE7DD'} />
+      <rect width="100" height="100" fill="url(#grid2d-network)" />
 
-        {/* Routes + AI filaments + Animated Crate */}
-        {RESCUE_ROUTES.map((route) => {
-          const from = SCENE_NODES.find((n) => n.id === route.from).svg;
-          const to = SCENE_NODES.find((n) => n.id === route.to).svg;
-          const selected = route.id === activeRouteId;
-          const confirmed = !!confirmedRoutes[route.id];
-          const cx = (from.x + to.x) / 2;
-          const cy = Math.min(from.y, to.y) - 14;
-          const d = `M ${from.x} ${from.y} Q ${cx} ${cy} ${to.x} ${to.y}`;
-          const cratePos = confirmed ? quadPoint(from, to, cratePhase) : null;
-          const lightRouteColor = route.color === '#E8A33D' ? '#D97706' : '#2D6A4F';
+      {/* Routes */}
+      {RESCUE_ROUTES.map((route) => {
+        const from = SCENE_NODES.find((n) => n.id === route.from);
+        const to = SCENE_NODES.find((n) => n.id === route.to);
+        const isActive = route.id === activeRouteId;
+        const isConfirmed = !!confirmedRoutes[route.id];
+        const lightColor = route.color === '#E8A33D' ? '#D97706' : '#2D6A4F';
+        const routeColor = isDark ? route.color : lightColor;
+        const cx = (from.svg.x + to.svg.x) / 2;
+        const cy = Math.min(from.svg.y, to.svg.y) - 14;
+        const dPath = `M ${from.svg.x} ${from.svg.y} Q ${cx} ${cy} ${to.svg.x} ${to.svg.y}`;
+        const crate = isConfirmed ? quadPoint(from.svg, to.svg, cratePhase) : null;
 
-          return (
-            <g
-              key={route.id}
-              onClick={() => onSelectRoute(route.id)}
-              className="cursor-pointer"
-            >
-              <line
-                x1={from.x}
-                y1={from.y}
-                x2={aiNode.svg.x}
-                y2={aiNode.svg.y}
-                stroke={isDark ? '#74C69D' : '#2D6A4F'}
-                strokeWidth={selected ? '0.45' : '0.25'}
-                strokeDasharray="1.2 1.2"
-                opacity={selected ? 0.7 : 0.25}
-              />
+        return (
+          <g
+            key={route.id}
+            onClick={() => onSelectRoute(route.id)}
+            className="cursor-pointer"
+          >
+            {/* Donor -> AI signal */}
+            <line
+              x1={from.svg.x}
+              y1={from.svg.y}
+              x2={aiNode.svg.x}
+              y2={aiNode.svg.y}
+              stroke={isDark ? '#74C69D' : '#2D6A4F'}
+              strokeWidth={isActive ? '0.6' : '0.35'}
+              strokeDasharray="1.4 1.2"
+              opacity={isActive ? 0.65 : 0.25}
+            />
 
-              <path
-                d={d}
-                fill="none"
-                stroke={
-                  selected
-                    ? isDark
-                      ? route.color
-                      : lightRouteColor
-                    : isDark
-                    ? '#1F4D3A'
-                    : '#9BB0A4'
-                }
-                strokeWidth={selected ? '1.35' : '0.7'}
-                strokeDasharray={confirmed ? undefined : '2.2 1.4'}
-                opacity={selected ? 0.95 : 0.5}
-              />
+            {/* Primary route Donor -> NGO */}
+            <path
+              d={dPath}
+              fill="none"
+              stroke={isActive ? routeColor : isDark ? '#22523D' : '#94A89B'}
+              strokeWidth={isActive ? '1.35' : '0.75'}
+              strokeDasharray={isConfirmed ? undefined : '2.2 1.4'}
+              opacity={isActive ? 0.95 : 0.55}
+            />
 
-              {cratePos && (
-                <g transform={`translate(${cratePos.x - 1.6}, ${cratePos.y - 1.6})`}>
-                  <rect
-                    width="3.2"
-                    height="3.2"
-                    rx="0.5"
-                    fill={isDark ? '#E8A33D' : '#D97706'}
-                    stroke={isDark ? '#06110C' : '#F4F2EC'}
-                    strokeWidth="0.4"
-                  />
-                  <circle cx="1.6" cy="1.6" r="0.6" fill={isDark ? '#52B788' : '#1B4332'} />
-                </g>
-              )}
-            </g>
-          );
-        })}
+            {/* Animated surplus food crate */}
+            {crate && (
+              <g transform={`translate(${crate.x}, ${crate.y})`}>
+                <rect
+                  x="-1.7"
+                  y="-1.5"
+                  width="3.4"
+                  height="3"
+                  rx="0.6"
+                  fill="#E8A33D"
+                  stroke="#07130E"
+                  strokeWidth="0.35"
+                />
+              </g>
+            )}
+          </g>
+        );
+      })}
 
-        {/* Three Node Types */}
-        {SCENE_NODES.map((node) => {
-          const inspected = inspectedNodeId === node.id;
-          const isDonor = node.kind === 'donor';
-          const isAI = node.kind === 'ai';
-          const color = isDonor ? (isDark ? '#E8A33D' : '#D97706') : isDark ? '#52B788' : '#1B4332';
+      {/* Nodes */}
+      {SCENE_NODES.map((node) => {
+        const isInspected = inspectedNodeId === node.id;
+        const isDonor = node.kind === 'donor';
+        const isAI = node.kind === 'ai';
+        const fill = isAI
+          ? isDark
+            ? '#52B788'
+            : '#2D6A4F'
+          : isDonor
+          ? isDark
+            ? '#E8A33D'
+            : '#D97706'
+          : isDark
+          ? '#2D6A4F'
+          : '#1B4332';
 
-          return (
-            <g
-              key={node.id}
-              role="button"
-              tabIndex={0}
-              aria-label={`Inspect ${node.label}`}
-              onMouseEnter={() => onInspectNode(node.id)}
-              onClick={() => onInspectNode(node.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onInspectNode(node.id);
-                }
-              }}
-              className="cursor-pointer focus:outline-none"
-            >
+        return (
+          <g
+            key={node.id}
+            onClick={() => onInspectNode(node.id)}
+            className="cursor-pointer"
+          >
+            {isInspected && (
               <circle
                 cx={node.svg.x}
                 cy={node.svg.y}
-                r={inspected ? '5.2' : '4'}
-                fill={
-                  isDonor
-                    ? isDark
-                      ? 'rgba(232,163,61,0.22)'
-                      : 'rgba(217,119,6,0.2)'
-                    : isDark
-                    ? 'rgba(82,183,136,0.22)'
-                    : 'rgba(27,67,50,0.16)'
-                }
+                r="5.6"
+                fill="none"
+                stroke={fill}
+                strokeWidth="0.65"
+                opacity="0.8"
               />
-              {isAI ? (
-                <polygon
-                  points={`${node.svg.x},${node.svg.y - 3} ${node.svg.x + 2.8},${node.svg.y} ${node.svg.x},${node.svg.y + 3} ${node.svg.x - 2.8},${node.svg.y}`}
-                  fill={isDark ? '#52B788' : '#2D6A4F'}
-                  stroke={isDark ? '#D8F3DC' : '#F4F2EC'}
-                  strokeWidth="0.4"
-                />
-              ) : isDonor ? (
-                <>
-                  <rect
-                    x={node.svg.x - 2.2}
-                    y={node.svg.y - 2.2}
-                    width="4.4"
-                    height="4.4"
-                    rx="0.7"
-                    fill={isDark ? '#1B4332' : '#2A352F'}
-                    stroke={color}
-                    strokeWidth="0.7"
-                  />
-                  <rect
-                    x={node.svg.x + 1.5}
-                    y={node.svg.y + 0.5}
-                    width="1.8"
-                    height="1.8"
-                    rx="0.3"
-                    fill={color}
-                  />
-                </>
-              ) : (
-                <circle
-                  cx={node.svg.x}
-                  cy={node.svg.y}
-                  r="2.4"
-                  fill={isDark ? '#52B788' : '#1B4332'}
-                  stroke={isDark ? '#06110C' : '#F4F2EC'}
-                  strokeWidth="0.5"
-                />
-              )}
-              <text
-                x={node.svg.x}
-                y={node.svg.labelY}
-                textAnchor="middle"
-                fill={isDark ? (inspected ? '#FFFFFF' : '#D6D3D1') : inspected ? '#1B4332' : '#29342F'}
-                fontSize="2.8"
-                fontWeight={inspected ? 'bold' : 'normal'}
-                fontFamily="sans-serif"
-              >
-                {node.label}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </div>
+            )}
+            {isDonor ? (
+              <rect
+                x={node.svg.x - 2.6}
+                y={node.svg.y - 2.6}
+                width="5.2"
+                height="5.2"
+                rx="1"
+                fill={isDark ? '#0F261D' : '#1B4332'}
+                stroke={fill}
+                strokeWidth="0.9"
+              />
+            ) : isAI ? (
+              <polygon
+                points={`${node.svg.x},${node.svg.y - 3.6} ${node.svg.x + 3.4},${node.svg.y} ${node.svg.x},${node.svg.y + 3.6} ${node.svg.x - 3.4},${node.svg.y}`}
+                fill={isDark ? '#10291F' : '#1B4332'}
+                stroke={isDark ? '#52B788' : '#2D6A4F'}
+                strokeWidth="0.9"
+              />
+            ) : (
+              <circle
+                cx={node.svg.x}
+                cy={node.svg.y}
+                r="3.2"
+                fill={isDark ? '#10291F' : '#2D6A4F'}
+                stroke={isDark ? '#52B788' : '#1B4332'}
+                strokeWidth="0.9"
+              />
+            )}
+            <text
+              x={node.svg.x}
+              y={node.svg.labelY}
+              textAnchor="middle"
+              fontSize="2.75"
+              fontWeight="700"
+              fill={isDark ? '#E7E5E4' : '#18241F'}
+            >
+              {node.short}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 
@@ -696,7 +887,6 @@ export default function RescueNetwork3D({ onRouteChange }) {
   }, []);
 
   const fromNode = SCENE_NODES.find((n) => n.id === activeRoute.from);
-  const toNode = SCENE_NODES.find((n) => n.id === activeRoute.to);
   const inspectedNode = SCENE_NODES.find((n) => n.id === inspectedNodeId) || fromNode;
   const isRouteConfirmed = !!confirmedRoutes[activeRoute.id];
 
@@ -757,16 +947,15 @@ export default function RescueNetwork3D({ onRouteChange }) {
               />
             }
           >
-            <Canvas camera={{ position: [0, 4.6, 6.4], fov: 42 }} dpr={[1, 1.75]}>
-              <FoodRescueRouteScene
-                activeRouteId={activeRouteId}
-                confirmedRoutes={confirmedRoutes}
-                inspectedNodeId={inspectedNodeId}
-                isDark={isDark}
-                onSelectRoute={setActiveRouteId}
-                onInspectNode={setInspectedNodeId}
-              />
-            </Canvas>
+            <FoodRescueRouteCanvas
+              activeRouteId={activeRouteId}
+              confirmedRoutes={confirmedRoutes}
+              inspectedNodeId={inspectedNodeId}
+              isDark={isDark}
+              onSelectRoute={setActiveRouteId}
+              onInspectNode={setInspectedNodeId}
+              onWebGLFailure={() => setPrefer2D(true)}
+            />
           </WebGLErrorBoundary>
         )}
 
@@ -777,7 +966,7 @@ export default function RescueNetwork3D({ onRouteChange }) {
           <span className="text-[#1B4332] dark:text-[#52B788]">● NGO Shelter</span>
         </div>
 
-        {/* Live Node Hover / Tap HUD Badge inside Viewport */}
+        {/* Active Node Hover / Tap HUD Badge inside Viewport */}
         <div className="absolute top-3 left-3 sm:left-auto right-3 max-w-[92%] sm:max-w-[290px] px-3 py-2 rounded-xl bg-[#F4F2EC]/95 dark:bg-[#07130E]/95 border border-[#1B4332]/25 dark:border-[#52B788]/35 text-[11px] text-[#18241F] dark:text-stone-100 pointer-events-none shadow-md">
           <div className="font-bold text-[#1B4332] dark:text-[#74C69D] flex items-center justify-between gap-2">
             <span className="truncate">{inspectedNode.label}</span>
@@ -794,7 +983,7 @@ export default function RescueNetwork3D({ onRouteChange }) {
           </div>
         </div>
 
-        {/* Live Telemetry Labels Along Active Route */}
+        {/* Active Route Metrics Along Selected Dispatch */}
         <div className="absolute bottom-3 inset-x-3 flex flex-wrap items-center gap-1.5 pointer-events-none">
           {[
             activeRoute.mealsLabel,
@@ -829,7 +1018,7 @@ export default function RescueNetwork3D({ onRouteChange }) {
                 <button
                   key={r.id}
                   type="button"
-              onClick={() => handleSelectRoute(r.id)}
+                  onClick={() => handleSelectRoute(r.id)}
                   className={`min-h-[44px] px-3.5 py-2 rounded-full text-xs font-bold transition-colors cursor-pointer ${
                     selected
                       ? 'bg-[#1B4332] text-[#F4F2EC] dark:text-[#D8F3DC] border border-[#2D6A4F] dark:border-[#52B788]/60'
@@ -848,77 +1037,104 @@ export default function RescueNetwork3D({ onRouteChange }) {
             className={`min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
               isRouteConfirmed
                 ? 'bg-[#2D6A4F]/15 dark:bg-[#52B788]/15 border-[#2D6A4F]/40 dark:border-[#52B788]/50 text-[#1B4332] dark:text-[#52B788]'
-                : 'bg-[#E8A33D] hover:bg-[#d9932e] border-[#E8A33D] text-[#07130E]'
+                : 'bg-[#E4E0D4] dark:bg-[#07130E] border-[#1B4332]/20 dark:border-stone-700 text-[#18241F] dark:text-stone-200 hover:border-[#B45309] dark:hover:border-[#E8A33D]'
             }`}
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            {isRouteConfirmed ? 'AI Match Confirmed • Crate Moving' : 'Confirm AI Match'}
+            {isRouteConfirmed ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2D6A4F] dark:text-[#52B788]" />
+                Confirmed Dispatch • Crate En Route
+              </>
+            ) : (
+              <>
+                <Radio className="w-3.5 h-3.5 text-[#B45309] dark:text-[#E8A33D]" />
+                Confirm Dispatch Route
+              </>
+            )}
           </button>
         </div>
 
-          <div className="rounded-xl bg-[#E4E0D4] dark:bg-[#07130E] border border-[#1B4332]/15 dark:border-[#52B788]/25 p-3.5 space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-bold text-[#18241F] dark:text-white flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-[#B45309] dark:text-reserve-urgency shrink-0" />
-                {fromNode?.label} → {toNode?.label} ({activeRoute.matchLabel})
-              </div>
-              <span className="text-[11px] font-semibold text-[#1B4332] dark:text-[#74C69D]">
-                {activeRoute.foodItem}
-              </span>
+        {/* Active Route Food & Logistics Breakdown */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div className="bg-[#E4E0D4] dark:bg-[#07130E] border border-[#1B4332]/15 dark:border-stone-800 rounded-xl px-3 py-2.5">
+            <div className="text-[10px] font-bold uppercase text-[#5A6660] dark:text-stone-400">
+              Food Batch
             </div>
-            <p className="text-xs text-[#3E4C45] dark:text-stone-300 leading-relaxed">
-              {activeRoute.reason}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1 text-[10px] font-bold text-[#5A6660] dark:text-stone-400">
-              <span>{activeRoute.mealsLabel}</span>
-              <span>• {activeRoute.ngoName}</span>
-              <span>• {activeRoute.distanceLabel}</span>
-              <span>• {activeRoute.etaLabel}</span>
-              <span>• {activeRoute.expiryLabel}</span>
+            <div className="font-bold text-[#18241F] dark:text-white mt-0.5 truncate">
+              {activeRoute.foodItem}
             </div>
           </div>
+          <div className="bg-[#E4E0D4] dark:bg-[#07130E] border border-[#1B4332]/15 dark:border-stone-800 rounded-xl px-3 py-2.5">
+            <div className="text-[10px] font-bold uppercase text-[#5A6660] dark:text-stone-400">
+              Assigned Shelter
+            </div>
+            <div className="font-bold text-[#1B4332] dark:text-[#52B788] mt-0.5 truncate">
+              {activeRoute.ngoName}
+            </div>
+          </div>
+          <div className="bg-[#E4E0D4] dark:bg-[#07130E] border border-[#1B4332]/15 dark:border-stone-800 rounded-xl px-3 py-2.5">
+            <div className="text-[10px] font-bold uppercase text-[#5A6660] dark:text-stone-400">
+              Distance &amp; ETA
+            </div>
+            <div className="font-bold text-[#18241F] dark:text-white mt-0.5 truncate">
+              {activeRoute.distanceLabel} • {activeRoute.etaLabel.replace(' pickup ETA', '')}
+            </div>
+          </div>
+          <div className="bg-[#E4E0D4] dark:bg-[#07130E] border border-[#1B4332]/15 dark:border-stone-800 rounded-xl px-3 py-2.5">
+            <div className="text-[10px] font-bold uppercase text-[#5A6660] dark:text-stone-400">
+              Meals &amp; Expiry
+            </div>
+            <div className="font-bold text-[#B45309] dark:text-[#E8A33D] mt-0.5 truncate">
+              {activeRoute.mealsLabel.replace(' available', '')} • {activeRoute.expiryLabel.replace('Expiry: ', '')}
+            </div>
+          </div>
+        </div>
 
-        {/* Mobile Tap-to-Inspect & Desktop Hover Sync Inspector */}
+        {/* Plain-English Match Reason Box */}
+        <div className="rounded-2xl bg-[#E4E0D4] dark:bg-[#07130E] border border-[#1B4332]/20 dark:border-[#52B788]/30 p-3.5 text-xs text-[#323F38] dark:text-stone-200 leading-relaxed flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-[#B45309] dark:text-[#E8A33D] shrink-0 mt-0.5" />
+          <div>
+            <span className="font-bold text-[#1B4332] dark:text-[#74C69D]">
+              AI Rescue Match Reason:{' '}
+            </span>
+            {activeRoute.reason}
+          </div>
+        </div>
+
+        {/* Clickable Node Inspection Pills + Selected Node Details */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5A6660] dark:text-stone-400 mr-1">
-              Inspect Node:
-            </span>
-            {SCENE_NODES.filter(
-              (n) => n.id === activeRoute.from || n.id === 'ai-hub' || n.id === activeRoute.to
-            ).map((n) => {
-              const active = inspectedNodeId === n.id;
+            {SCENE_NODES.map((node) => {
+              const selected = inspectedNode.id === node.id;
               return (
                 <button
-                  key={n.id}
+                  key={node.id}
                   type="button"
-                  onClick={() => setInspectedNodeId(n.id)}
-                  className={`min-h-[44px] px-3 py-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#1B4332] border-[#2D6A4F] dark:border-[#52B788] text-[#F4F2EC]'
-                      : 'bg-[#F4F2EC] dark:bg-[#07130E] border-[#1B4332]/20 dark:border-stone-800 text-[#495750] dark:text-stone-400 hover:border-[#2D6A4F]/50 dark:hover:border-[#52B788]/50'
+                  onClick={() => setInspectedNodeId(node.id)}
+                  className={`min-h-[44px] px-3 py-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-[#1B4332]/12 dark:bg-[#1B4332]/60 border-[#2D6A4F] dark:border-[#52B788] text-[#1B4332] dark:text-white'
+                      : 'bg-[#F4F2EC]/70 dark:bg-transparent border-[#1B4332]/15 dark:border-stone-800 text-[#495750] dark:text-stone-400 hover:text-[#18241F] dark:hover:text-stone-200'
                   }`}
                 >
-                  {n.short}
+                  {node.short}
                 </button>
               );
             })}
           </div>
 
-          <div className="rounded-xl bg-[#E4E0D4] dark:bg-[#07130E]/90 border border-[#1B4332]/15 dark:border-stone-800 p-3 flex items-start gap-3">
-            <div className="p-2 rounded-lg bg-[#1B4332]/15 dark:bg-[#1B4332] text-[#1B4332] dark:text-[#52B788] shrink-0">
-              {inspectedNode.kind === 'donor' ? (
-                <Package className="w-4 h-4 text-[#B45309] dark:text-reserve-urgency" />
-              ) : inspectedNode.kind === 'ai' ? (
-                <Radio className="w-4 h-4 text-[#2D6A4F] dark:text-[#52B788]" />
-              ) : (
-                <ShieldCheck className="w-4 h-4 text-[#2D6A4F] dark:text-[#52B788]" />
-              )}
-            </div>
-            <div className="text-xs space-y-0.5 min-w-0">
+          <div className="rounded-xl bg-[#E4E0D4] dark:bg-[#07130E] border border-[#1B4332]/15 dark:border-stone-800 px-3.5 py-2.5 flex items-start gap-2.5 text-xs">
+            {inspectedNode.kind === 'donor' ? (
+              <Package className="w-4 h-4 text-[#B45309] dark:text-[#E8A33D] shrink-0 mt-0.5" />
+            ) : inspectedNode.kind === 'ai' ? (
+              <Sparkles className="w-4 h-4 text-[#2D6A4F] dark:text-[#52B788] shrink-0 mt-0.5" />
+            ) : (
+              <ShieldCheck className="w-4 h-4 text-[#2D6A4F] dark:text-[#52B788] shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-0.5">
               <div className="font-bold text-[#18241F] dark:text-white flex flex-wrap items-center gap-2">
                 <span>{inspectedNode.label}</span>
-                <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#D7D2C5] dark:bg-stone-800 text-[#18241F] dark:text-stone-300">
+                <span className="text-[10px] font-normal text-[#5A6660] dark:text-stone-400">
                   {inspectedNode.kind === 'donor'
                     ? 'Donor Surplus Node'
                     : inspectedNode.kind === 'ai'

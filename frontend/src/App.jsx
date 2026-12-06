@@ -9,6 +9,8 @@ import {
   createSampleForecasts,
   ACTIVE_DONOR_PROFILE,
   PARTNER_NGOS,
+  defaultStorageForFoodType,
+  defaultPackagingForFoodType,
 } from './data/mockReServeData';
 import { evaluateMatchForNGO, formatCountdownParts } from './utils/matching';
 import {
@@ -241,9 +243,9 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
-  const handleResetDemo = useCallback(() => {
-    const fresh = resetDemoState('admin');
-    setDemoState(fresh);
+  const handleResetDemo = useCallback((preserveRole = 'admin') => {
+    const fresh = resetDemoState(preserveRole);
+    setDemoState(preserveRole ? fresh : { ...fresh, hasVisitedDashboard: true });
     setNotification('Demo data restored to initial presentation state.');
   }, []);
 
@@ -279,6 +281,11 @@ function App() {
     const orgName =
       currentUser?.role === 'donor' ? currentUser.organization : ACTIVE_DONOR_PROFILE.name;
 
+    const resolvedStorage =
+      input.storage_temp || defaultStorageForFoodType(input.food_type);
+    const resolvedPackaging =
+      input.packaging_condition || defaultPackagingForFoodType(input.food_type);
+
     const localCreated = {
       id: `local-${Date.now()}`,
       donor_id: currentUser?.donorId || ACTIVE_DONOR_PROFILE.id,
@@ -294,14 +301,14 @@ function App() {
       expiry_time: expiryTime.toISOString(),
       dietary_flags: input.dietary_flags || ['vegetarian'],
       allergens: input.allergens || [],
-      storage_temp: input.storage_temp || 'hot_65c',
-      packaging_condition: input.packaging_condition || 'sealed_containers',
+      storage_temp: resolvedStorage,
+      packaging_condition: resolvedPackaging,
       handover_code: handoverCode,
       pickup_notes: input.pickup_notes || 'Check in at kitchen service counter.',
       status: 'open',
       minutes_to_expiry: Math.round(expiryHours * 60),
       is_expired: false,
-      handling_note: `${input.storage_temp || 'hot_65c'} • ${input.packaging_condition || 'sealed_containers'}`,
+      handling_note: `${resolvedStorage} • ${resolvedPackaging}`,
     };
 
     setDemoState((prev) => {
@@ -550,6 +557,7 @@ function App() {
               skipReveal={hasVisitedDashboard}
               onOpenAuth={handleOpenAuth}
               onSelectDemoRole={selectDemoRole}
+              onResetDemo={() => handleResetDemo(null)}
               currentUser={currentUser}
               showDemo={showDemo}
               onToggleDemo={setShowDemo}
@@ -694,8 +702,8 @@ function App() {
               currentUser={currentUser}
               onOpenAuth={handleOpenAuth}
               onEnterDemoRole={selectDemoRole}
-              title="Admin Telemetry"
-              subtitle="Platform metrics, partner approvals, active rescues, and audit trail."
+              title="Admin Demo"
+              subtitle="Sample platform metrics, partner approvals, active rescues, and audit trail."
             >
               <AdminDashboard
                 listings={listings}
@@ -706,7 +714,7 @@ function App() {
                 onUpdateDispute={handleUpdateDispute}
                 onAutoAllocate={handleAutoAllocate}
                 onUpdateStatus={handleUpdateStatus}
-                onResetDemo={handleResetDemo}
+                onResetDemo={() => handleResetDemo('admin')}
                 formatCountdown={formatCountdownParts}
                 auditLogs={auditLogs}
               />

@@ -165,7 +165,7 @@ export default function HamburgerMenu({
                     }}
                     className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#18241F] dark:bg-white text-[#F4F2EC] dark:text-stone-900 shadow-sm text-left text-sm font-bold hover:opacity-95 transition-opacity cursor-pointer"
                   >
-                    <span>Platform Admin Demo</span>
+                    <span>Admin Demo</span>
                     <span>→</span>
                   </button>
                 </div>

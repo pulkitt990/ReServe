@@ -117,7 +117,7 @@ export default function DashboardShell({
                   {[
                     { id: 'donor', label: 'Donor / Kitchen Demo' },
                     { id: 'ngo', label: 'NGO / Shelter Demo' },
-                    { id: 'admin', label: 'Platform Admin Demo' },
+                    { id: 'admin', label: 'Admin Demo' },
                   ].map((demoRole) => (
                     <button
                       key={demoRole.id}

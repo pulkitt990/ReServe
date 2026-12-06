@@ -82,7 +82,7 @@ export default function AdminDashboard({
             Presentation Demo • Simulated local data
           </span>
           <span className="text-[#5A6660] dark:text-stone-400">
-            Admin telemetry updates live from local session rescue actions.
+            Metrics update from local session rescue actions.
           </span>
         </div>
         <button
@@ -313,7 +313,7 @@ export default function AdminDashboard({
               Active Rescue Monitoring
             </h2>
             <p className="text-xs text-[#5A6660] dark:text-stone-400 mt-0.5">
-              Live operational overview across all kitchens and shelters.
+              Simulated operational overview across sample kitchens and shelters.
             </p>
           </div>
           <span className="text-xs font-bold text-reserve-primary dark:text-[#52B788]">

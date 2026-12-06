@@ -57,6 +57,28 @@ export const ACTIVE_DONOR_PROFILE = {
   co2_kg_per_meal: 0.88,
 };
 
+export function defaultStorageForFoodType(foodType) {
+  if (foodType === 'bakery' || foodType === 'packaged') return 'ambient';
+  if (foodType === 'produce') return 'chilled_4c';
+  return 'hot_65c';
+}
+
+export function defaultPackagingForFoodType(foodType) {
+  if (foodType === 'bakery') return 'sealed_crates';
+  if (foodType === 'produce') return 'ventilated_crates';
+  return 'sealed_containers';
+}
+
+export function formatStorageTempLabel(temp) {
+  const labels = {
+    ambient: 'Ambient / Room Temp',
+    chilled_4c: 'Chilled (≤ 4°C)',
+    hot_65c: 'Hot Hold (≥ 65°C)',
+    frozen_18c: 'Frozen (≤ -18°C)',
+  };
+  return labels[temp] || String(temp || '').replace(/_/g, ' ');
+}
+
 export const IMPACT_METRICS = [
   {
     id: 'meals',
@@ -122,7 +144,7 @@ export const PRODUCT_JOURNEY_STEPS = [
     phase: 'Match',
     title: 'AI ranks the best NGO',
     summary:
-      'Deterministic engine scores verified shelters by expiry margin (45%), Haversine distance (30%), and live capacity (25%).',
+      'Deterministic engine scores verified shelters by expiry margin (45%), Haversine distance (30%), and available capacity (25%).',
     telemetryLabel: 'Top Match Score',
     telemetryValue: '0.92 • Hope Haven (1.2 km)',
     sampleCard: {
@@ -136,7 +158,7 @@ export const PRODUCT_JOURNEY_STEPS = [
     phase: 'Rescue',
     title: 'Food arrives warm & verified',
     summary:
-      'Courier receives route & ETA, shelter confirms pickup with timestamped audit log, and waste savings update live.',
+      'Courier receives route & ETA, shelter confirms pickup with timestamped audit log, and waste savings update immediately.',
     telemetryLabel: 'Handoff Completed',
     telemetryValue: '17 min transit • 0 waste',
     sampleCard: {
@@ -170,6 +192,8 @@ export function createSampleListings(nowMs) {
       title: 'Artisan Sourdough Loaves & Butter Croissants',
       food_type: 'bakery',
       quantity_meals: 35,
+      storage_temp: 'ambient',
+      packaging_condition: 'sealed_crates',
       description: 'Baked 6:00 AM today. Individually packed in food-grade kraft bakery crates.',
       pickup_address: '12 High Street Arcade, Sector 18',
       latitude: 28.5665,
@@ -257,6 +281,8 @@ export function createSampleListings(nowMs) {
       title: 'Morning Brioche & Multigrain Rolls',
       food_type: 'bakery',
       quantity_meals: 40,
+      storage_temp: 'ambient',
+      packaging_condition: 'sealed_crates',
       description: 'Picked up by Hope Haven Shelter van in 17 minutes.',
       pickup_address: '12 High Street Arcade, Sector 18',
       latitude: 28.5665,

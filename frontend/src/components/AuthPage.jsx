@@ -38,10 +38,10 @@ const DEMO_ROLE_CARDS = [
   },
   {
     id: 'admin',
-    title: 'Platform Admin Demo',
+    title: 'Admin Demo',
     org: DEMO_USERS.admin.organization,
     detail: 'Approve or suspend partners, monitor active rescues, resolve disputes, and reset demo data.',
-    cta: 'Open Admin Console',
+    cta: 'Open Admin Demo',
     icon: ShieldCheck,
     badgeClass:
       'bg-[#E4E0D4] dark:bg-stone-800 text-[#18241F] dark:text-stone-200 border-[#1B4332]/20 dark:border-stone-700',
