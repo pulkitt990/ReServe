@@ -187,6 +187,11 @@ export default function ScratchReveal() {
     setIsFullyRevealed(true);
     setRevealPercent(100);
     trailSegmentsRef.current = [];
+    try {
+      window.sessionStorage.setItem('reserve_intro_skipped', '1');
+    } catch {
+      // Ignore storage errors
+    }
     if (scrollToHero) {
       requestAnimationFrame(() => {
         document.getElementById('hero-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

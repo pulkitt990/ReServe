@@ -6,6 +6,7 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronUp,
+  Play,
   RotateCcw,
   ShieldCheck,
   Sparkles as SparklesIcon,
@@ -288,6 +289,7 @@ export default function HeroLanding({
   onOpenAuth,
   onSelectDemoRole,
   onResetDemo,
+  onStartPresentation,
   currentUser = null,
   showDemo = false,
   onToggleDemo,
@@ -298,6 +300,15 @@ export default function HeroLanding({
   const [activeDemoRoute, setActiveDemoRoute] = useState(RESCUE_ROUTES[0]);
   const [useLowPowerRing, setUseLowPowerRing] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
+  const [introOptionalSkip] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('skip') || params.has('presentation')) return true;
+      return window.sessionStorage.getItem('reserve_intro_skipped') === '1';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -371,8 +382,8 @@ export default function HeroLanding({
 
   return (
     <div className="w-full bg-[#F4F2EC] dark:bg-stone-900 text-[#18241F] dark:text-stone-100 font-sans selection:bg-[#1B4332] selection:text-white pb-32 lg:pb-16">
-      {/* Stage 1: Dramatic Scratch Reveal */}
-      {!skipReveal && <ScratchReveal />}
+      {/* Stage 1: Optional Dramatic Scratch Reveal */}
+      {!(skipReveal || introOptionalSkip) && <ScratchReveal />}
 
       {/* Stage 2: Original 3D Hero */}
       <div
@@ -587,6 +598,16 @@ export default function HeroLanding({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {onStartPresentation && (
+                <button
+                  type="button"
+                  onClick={onStartPresentation}
+                  className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E8A33D] hover:bg-amber-400 text-[#07130E] text-xs font-bold transition-colors cursor-pointer shadow-sm"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  Start Presentation
+                </button>
+              )}
               {onResetDemo && (
                 <button
                   type="button"

@@ -16,6 +16,7 @@ import { ACTIVE_NGO_PROFILE } from '../data/mockReServeData';
 import { evaluateMatchForNGO } from '../utils/matching';
 import { UrgencyOrb3D } from './RescueNetwork3D';
 import { useIsDarkMode } from '../utils/theme';
+import AIScoreBadge from './AIScoreBadge';
 
 function projectCoordsToMap(lat, lon) {
   const minLat = 28.554;
@@ -161,9 +162,10 @@ export default function NGODashboard({
                     <Sparkles className="w-4 h-4" />
                     AI Rescue Match • Best Pickup
                   </span>
-                  <span className="text-xs px-3 py-1 rounded-full bg-emerald-100 dark:bg-[#1B4332] text-reserve-dark dark:text-[#52B788] border border-emerald-300 dark:border-[#52B788]/40 font-bold">
-                    {bestCandidate.match.matchPercent}% Match Score
-                  </span>
+                  <AIScoreBadge
+                    label={`${bestCandidate.match.matchPercent}% Match Score`}
+                    align="right"
+                  />
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
@@ -646,9 +648,13 @@ export default function NGODashboard({
                 >
                   <div className="p-5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-md bg-[#DCECE1] dark:bg-[#1B4332] text-reserve-dark dark:text-[#52B788] border border-emerald-200 dark:border-[#52B788]/30">
-                        #{index + 1} • {match.isFeasible ? `${match.matchPercent}% FIT` : 'INELIGIBLE'}
-                      </span>
+                      <AIScoreBadge
+                        label={`#${index + 1} • ${
+                          match.isFeasible ? `${match.matchPercent}% FIT` : 'INELIGIBLE'
+                        }`}
+                        align="left"
+                        className="text-[11px] px-2.5 py-1 rounded-md bg-[#DCECE1] dark:bg-[#1B4332] text-reserve-dark dark:text-[#52B788] border border-emerald-200 dark:border-[#52B788]/30"
+                      />
 
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold ${

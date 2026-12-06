@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useIsDarkMode } from '../utils/theme';
 import { RESCUE_ROUTES } from '../data/mockReServeData';
+import AIScoreBadge from './AIScoreBadge';
 
 // Three meaningful node types: Donor (with surplus crate), AI Dispatch Hub, NGO / Shelter
 const SCENE_NODES = [
@@ -990,14 +991,11 @@ export default function RescueNetwork3D({ onRouteChange }) {
             activeRoute.distanceLabel,
             activeRoute.etaLabel,
             activeRoute.expiryLabel,
-            activeRoute.matchLabel,
           ].map((tag, i) => (
             <span
               key={tag}
               className={`px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold border shadow-sm ${
-                i === 4
-                  ? 'bg-[#1B4332] border-[#1B4332] dark:bg-[#1B4332]/90 dark:border-[#52B788]/60 text-[#F4F2EC] dark:text-[#D8F3DC]'
-                  : i === 3
+                i === 3
                   ? 'bg-[#F4F2EC]/95 dark:bg-[#07130E]/90 border-[#B45309]/40 dark:border-[#E8A33D]/50 text-[#B45309] dark:text-[#E8A33D]'
                   : 'bg-[#F4F2EC]/95 dark:bg-[#07130E]/90 border-[#1B4332]/20 dark:border-stone-700 text-[#18241F] dark:text-stone-200'
               }`}
@@ -1005,6 +1003,13 @@ export default function RescueNetwork3D({ onRouteChange }) {
               {tag}
             </span>
           ))}
+          <div className="pointer-events-auto">
+            <AIScoreBadge
+              label={activeRoute.matchLabel}
+              align="left"
+              className="px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold border shadow-sm bg-[#1B4332] border-[#1B4332] dark:bg-[#1B4332]/90 dark:border-[#52B788]/60 text-[#F4F2EC] dark:text-[#D8F3DC]"
+            />
+          </div>
         </div>
       </div>
 

@@ -8,6 +8,7 @@ export default function HamburgerMenu({
   currentUser,
   onOpenAuth,
   onSelectDemoRole,
+  onStartPresentation,
   onLogout,
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -135,6 +136,19 @@ export default function HamburgerMenu({
                   <p className="text-xs font-bold text-[#5A6660] dark:text-stone-400 uppercase tracking-widest">
                     Demo Access
                   </p>
+                  {onStartPresentation && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOpen(false);
+                        onStartPresentation();
+                      }}
+                      className="w-full min-h-[44px] flex items-center justify-between p-3.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] border border-[#52B788]/40 text-left text-sm font-bold text-[#F4F2EC] shadow-sm transition-colors cursor-pointer"
+                    >
+                      <span>Start Presentation (Fresh Donor)</span>
+                      <span className="text-[#52B788]">→</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

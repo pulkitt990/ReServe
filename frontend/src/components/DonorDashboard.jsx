@@ -23,6 +23,7 @@ import {
   formatStorageTempLabel,
 } from '../data/mockReServeData';
 import { UrgencyOrb3D } from './RescueNetwork3D';
+import AIScoreBadge from './AIScoreBadge';
 
 const QUICK_TEMPLATES = [
   {
@@ -359,9 +360,9 @@ export default function DonorDashboard({
               </div>
             </div>
             <div className="bg-[#E4E0D4] dark:bg-stone-800/80 rounded-xl p-3 border border-[#1B4332]/15 dark:border-stone-700">
-              <div className="text-[11px] text-[#5A6660] dark:text-stone-400">Model Mode</div>
+              <div className="text-[11px] text-[#5A6660] dark:text-stone-400">Decision Engine</div>
               <div className="font-bold text-sm text-[#18241F] dark:text-white mt-1.5">
-                Demo Model • 90d
+                Simulated AI Logic
               </div>
             </div>
           </div>
@@ -372,10 +373,10 @@ export default function DonorDashboard({
             <div>
               <h3 className="font-display text-xl font-bold text-[#18241F] dark:text-white flex items-center gap-2">
                 <TrendingUp className="w-5 h-5 text-reserve-primary dark:text-[#52B788]" />
-                Predictive Surplus Forecasting
+                Simulated Surplus Forecast
               </h3>
               <p className="text-xs text-[#5A6660] dark:text-stone-400 mt-0.5">
-                Select any day to inspect forecasted meals and savings.
+                Uses simulated AI decision logic based on distance, capacity, expiry, and food compatibility.
               </p>
             </div>
             <button
@@ -385,7 +386,7 @@ export default function DonorDashboard({
               className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] disabled:opacity-60 text-white dark:text-[#52B788] border border-[#52B788]/30 text-xs font-bold transition-colors cursor-pointer w-full sm:w-max"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${forecastLoading ? 'animate-spin' : ''}`} />
-              {forecastLoading ? 'Training Model...' : 'Generate 7-Day Forecast'}
+              {forecastLoading ? 'Simulating...' : 'Generate 7-Day Forecast'}
             </button>
           </div>
 
@@ -830,6 +831,13 @@ export default function DonorDashboard({
                       </div>
                       {(item.handover_code || item.storage_temp || (item.allergens && item.allergens.length > 0)) && (
                         <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-bold">
+                          {item.allocation_score && (
+                            <AIScoreBadge
+                              label={`${item.allocation_score}% AI Match`}
+                              align="left"
+                              className="px-2.5 py-1 rounded-md bg-[#DCECE1] dark:bg-[#1B4332] text-reserve-dark dark:text-[#52B788] border-emerald-200 dark:border-[#52B788]/30 text-[10px]"
+                            />
+                          )}
                           {item.handover_code && (
                             <span className="px-2 py-0.5 rounded bg-[#DCECE1] dark:bg-[#1B4332] text-[#1B4332] dark:text-[#52B788]">
                               Code: {item.handover_code}

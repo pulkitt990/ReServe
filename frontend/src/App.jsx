@@ -249,6 +249,13 @@ function App() {
     setNotification('Demo data restored to initial presentation state.');
   }, []);
 
+  const handleStartPresentation = useCallback(() => {
+    const fresh = resetDemoState('donor');
+    setDemoState(fresh);
+    setNotification('Presentation started — clean sample data loaded in Donor Demo.');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, []);
+
   const handleGenerateForecast = async () => {
     setForecastLoading(true);
     try {
@@ -526,6 +533,7 @@ function App() {
         currentUser={currentUser}
         onOpenAuth={handleOpenAuth}
         onSelectDemoRole={selectDemoRole}
+        onStartPresentation={handleStartPresentation}
         onLogout={handleLogout}
       />
 
@@ -558,6 +566,7 @@ function App() {
               onOpenAuth={handleOpenAuth}
               onSelectDemoRole={selectDemoRole}
               onResetDemo={() => handleResetDemo(null)}
+              onStartPresentation={handleStartPresentation}
               currentUser={currentUser}
               showDemo={showDemo}
               onToggleDemo={setShowDemo}

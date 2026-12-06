@@ -374,8 +374,8 @@ export function ScrollCaseTrustGroup({ caseStudy }) {
           <li className="flex items-start gap-3">
             <Lock className="w-4 h-4 text-[#B45309] dark:text-reserve-urgency shrink-0 mt-1" />
             <span>
-              <strong className="text-[#18241F] dark:text-white">Kitchen Privacy:</strong>{' '}
-              Forecasting models stay donor-scoped; sales data never leaves your account.
+              <strong className="text-[#18241F] dark:text-white">Scoped AI Logic:</strong>{' '}
+              Uses simulated AI decision logic scoped to your browser demo session.
             </span>
           </li>
           <li className="flex items-start gap-3">

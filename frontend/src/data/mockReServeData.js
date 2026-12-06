@@ -114,14 +114,14 @@ export const PRODUCT_JOURNEY_STEPS = [
   {
     step: '01',
     phase: 'Predict',
-    title: 'Kitchen predicts surplus',
+    title: 'Kitchen estimates surplus',
     summary:
-      '7-day XGBoost demand model analyzes weekday footfall, batch logs, and weekend spikes before evening prep begins.',
-    telemetryLabel: 'Tomorrow Forecast',
-    telemetryValue: '42 meals • 91% confidence',
+      'Uses simulated AI decision logic based on distance, capacity, expiry, and food compatibility alongside weekday demand patterns.',
+    telemetryLabel: 'Tomorrow Estimate',
+    telemetryValue: '42 meals • Simulated',
     sampleCard: {
-      badge: 'ML Forecast • Golden Crust Bakery',
-      headline: 'Predicted Friday Surplus: 38–46 meals',
+      badge: 'Simulated AI • Golden Crust Bakery',
+      headline: 'Estimated Friday Surplus: 38–46 meals',
       meta: 'Action: Reduce evening croissant tray by 10% & pre-book 8:30 PM rescue slot.',
     },
   },
@@ -144,9 +144,9 @@ export const PRODUCT_JOURNEY_STEPS = [
     phase: 'Match',
     title: 'AI ranks the best NGO',
     summary:
-      'Deterministic engine scores verified shelters by expiry margin (45%), Haversine distance (30%), and available capacity (25%).',
+      'Uses simulated AI decision logic based on distance, capacity, expiry, and food compatibility.',
     telemetryLabel: 'Top Match Score',
-    telemetryValue: '0.92 • Hope Haven (1.2 km)',
+    telemetryValue: '92% • Hope Haven (1.2 km)',
     sampleCard: {
       badge: 'EXPLAINABLE MATCH AUDIT',
       headline: 'Hope Haven Shelter & Kitchen selected',
