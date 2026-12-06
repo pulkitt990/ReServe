@@ -830,8 +830,8 @@ export default function DonorDashboard({
                         <MapPin className="w-3.5 h-3.5 text-stone-400 shrink-0" />
                         <span className="truncate">{item.pickup_address}</span>
                       </div>
-                      {(item.handover_code || item.storage_temp || (item.allergens && item.allergens.length > 0)) && (
-                        <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-bold">
+                      {(item.allocation_score || item.handover_code || item.storage_temp || (item.allergens && item.allergens.length > 0)) && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px] font-bold">
                           {item.allocation_score && (
                             <AIScoreBadge
                               label={`${item.allocation_score}% AI Match`}

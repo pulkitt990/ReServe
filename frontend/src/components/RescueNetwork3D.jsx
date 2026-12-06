@@ -697,7 +697,7 @@ function Network2DView({
 
   return (
     <svg
-      viewBox="0 0 100 100"
+      viewBox="-4 -18 108 134"
       className="w-full h-full select-none"
       role="img"
       aria-label="2D food rescue dispatch route network"
@@ -713,8 +713,8 @@ function Network2DView({
         </pattern>
       </defs>
 
-      <rect width="100" height="100" fill={isDark ? '#06110C' : '#EAE7DD'} />
-      <rect width="100" height="100" fill="url(#grid2d-network)" />
+      <rect x="-4" y="-18" width="108" height="134" fill={isDark ? '#06110C' : '#EAE7DD'} />
+      <rect x="-4" y="-18" width="108" height="134" fill="url(#grid2d-network)" />
 
       {/* Routes */}
       {RESCUE_ROUTES.map((route) => {
@@ -908,7 +908,7 @@ export default function RescueNetwork3D({ onRouteChange }) {
   return (
     <div className="w-full max-w-full min-w-0 bg-[#ECE9DF] dark:bg-[#0B1D15] border border-[#1B4332]/20 dark:border-[#52B788]/25 rounded-[2rem] overflow-hidden shadow-[0_18px_40px_-16px_rgba(27,67,50,0.18)] dark:shadow-2xl">
       {/* Top Header + Low-power 2D view Toggle */}
-      <div className="px-5 py-3.5 border-b border-[#1B4332]/15 dark:border-[#52B788]/20 flex flex-wrap items-center justify-between gap-2 bg-[#E4E0D4] dark:bg-[#07130E]">
+      <div className="px-5 pr-16 lg:pr-5 py-3.5 border-b border-[#1B4332]/15 dark:border-[#52B788]/20 flex flex-wrap items-center justify-between gap-2 bg-[#E4E0D4] dark:bg-[#07130E]">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-[#2D6A4F] dark:bg-[#52B788] animate-pulse" />
           <span className="text-xs font-bold uppercase tracking-widest text-[#1B4332] dark:text-[#74C69D]">

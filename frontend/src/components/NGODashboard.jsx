@@ -60,14 +60,31 @@ export default function NGODashboard({
   const [handoverInputs, setHandoverInputs] = useState({});
   const isDark = useIsDarkMode();
 
+  const ngoId = currentUser?.ngoId || ACTIVE_NGO_PROFILE.id;
+  const ngoName =
+    currentUser?.role === 'ngo' && currentUser?.organization
+      ? currentUser.organization
+      : ACTIVE_NGO_PROFILE.name;
+
+  const isForCurrentNgo = useMemo(
+    () => (l) =>
+      l.allocated_ngo_id === ngoId ||
+      l.allocated_ngo_name === ngoName ||
+      (!l.allocated_ngo_id && !l.allocated_ngo_name && ngoId === 'ngo-hope-haven'),
+    [ngoId, ngoName]
+  );
+
   const allocatedListings = useMemo(
-    () => listings.filter((l) => l.status === 'allocated' || l.status === 'in_transit'),
-    [listings]
+    () =>
+      listings.filter(
+        (l) => (l.status === 'allocated' || l.status === 'in_transit') && isForCurrentNgo(l)
+      ),
+    [listings, isForCurrentNgo]
   );
 
   const pickedUpListings = useMemo(
-    () => listings.filter((l) => l.status === 'picked_up'),
-    [listings]
+    () => listings.filter((l) => l.status === 'picked_up' && isForCurrentNgo(l)),
+    [listings, isForCurrentNgo]
   );
 
   const allocatedMealsInUse = useMemo(
@@ -82,11 +99,8 @@ export default function NGODashboard({
   const currentNgo = useMemo(
     () => ({
       ...ACTIVE_NGO_PROFILE,
-      id: currentUser?.ngoId || ACTIVE_NGO_PROFILE.id,
-      name:
-        currentUser?.role === 'ngo' && currentUser?.organization
-          ? currentUser.organization
-          : ACTIVE_NGO_PROFILE.name,
+      id: ngoId,
+      name: ngoName,
       registration_number:
         currentUser?.role === 'ngo' && currentUser?.registrationNumber
           ? currentUser.registrationNumber
@@ -98,7 +112,7 @@ export default function NGODashboard({
       total_capacity_meals: totalCapacity,
       current_capacity_meals: availableCapacity,
     }),
-    [currentUser, totalCapacity, availableCapacity]
+    [currentUser, ngoId, ngoName, totalCapacity, availableCapacity]
   );
 
   const rankedOpenListings = useMemo(() => {
@@ -125,7 +139,10 @@ export default function NGODashboard({
   const triggerAllocate = async (listingId, options = {}) => {
     setAllocatingId(listingId);
     try {
-      await handleAutoAllocate(listingId, currentNgo, options);
+      await handleAutoAllocate(listingId, currentNgo, {
+        ...options,
+        forceSingleNgo: true,
+      });
     } finally {
       setAllocatingId(null);
     }

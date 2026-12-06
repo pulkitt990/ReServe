@@ -156,22 +156,11 @@ export function ScrollProcessStepsGroup({ steps, activeJourneyIdx, onSelectStep 
     offset: ['start 0.98', 'start 0.42'],
   });
 
-  const matchShadow = useTransform(
-    scrollYProgress,
-    [0.15, 0.7, 1],
-    [
-      '0 0 0px rgba(82, 183, 136, 0)',
-      '0 0 28px rgba(82, 183, 136, 0.34)',
-      '0 0 22px rgba(82, 183, 136, 0.24)',
-    ]
-  );
-
   return (
     <div ref={groupRef} className="overflow-x-clip py-2 -my-2">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {steps.map((item, idx) => {
           const selected = idx === activeJourneyIdx;
-          const isMatchCard = idx === 2 || item.phase?.toUpperCase() === 'MATCH';
 
           return (
             <ConvergingCard
@@ -180,9 +169,7 @@ export function ScrollProcessStepsGroup({ steps, activeJourneyIdx, onSelectStep 
               scrollYProgress={scrollYProgress}
               enableBlur={enableBlur}
               shouldReduceMotion={shouldReduceMotion}
-              extraStyle={
-                !shouldReduceMotion && isMatchCard ? { boxShadow: matchShadow } : undefined
-              }
+              extraStyle={undefined}
               className="rounded-2xl flex"
             >
               <button
@@ -191,8 +178,6 @@ export function ScrollProcessStepsGroup({ steps, activeJourneyIdx, onSelectStep 
                 className={`w-full text-left p-5 rounded-2xl border transition-colors cursor-pointer ${
                   selected
                     ? 'bg-[#1B4332] dark:bg-[#0A1A14] border-[#1B4332] dark:border-[#52B788] shadow-[0_12px_28px_-12px_rgba(27,67,50,0.28)] dark:shadow-xl text-[#F4F2EC] dark:text-white'
-                    : isMatchCard
-                    ? 'bg-[#E7ECE6] dark:bg-[#0D2319] border-[#2D6A4F]/45 dark:border-[#52B788]/50 hover:border-[#1B4332] dark:hover:border-[#52B788]'
                     : 'bg-[#ECE9DF] dark:bg-stone-800 border-[#1B4332]/15 dark:border-stone-700 hover:border-[#2D6A4F]/45 dark:hover:border-[#52B788]/50 shadow-[0_10px_24px_-14px_rgba(27,67,50,0.14)]'
                 }`}
               >
@@ -201,8 +186,6 @@ export function ScrollProcessStepsGroup({ steps, activeJourneyIdx, onSelectStep 
                     className={`text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
                       selected
                         ? 'bg-[#52B788] text-[#0A1A14]'
-                        : isMatchCard
-                        ? 'bg-[#1B4332] text-[#D8F3DC] border border-[#2D6A4F] dark:border-[#52B788]/40'
                         : 'bg-[#DFDBD0] dark:bg-stone-700 text-[#18241F] dark:text-stone-300'
                     }`}
                   >
@@ -212,8 +195,6 @@ export function ScrollProcessStepsGroup({ steps, activeJourneyIdx, onSelectStep 
                     className={`w-4 h-4 ${
                       selected
                         ? 'text-[#74C69D] dark:text-[#52B788]'
-                        : isMatchCard
-                        ? 'text-[#2D6A4F] dark:text-[#52B788]'
                         : 'text-[#5A6660] dark:text-stone-400'
                     }`}
                   />

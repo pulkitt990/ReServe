@@ -492,12 +492,17 @@ function App() {
   const handleAutoAllocate = async (
     listingId,
     ngoOverride = null,
-    { dispatchImmediately = false } = {}
+    { dispatchImmediately = false, forceSingleNgo = false } = {}
   ) => {
     const targetListing = activeListings.find((l) => l.id === listingId);
     if (!targetListing) return;
 
-    const candidatesPool = ngoOverride ? [ngoOverride, ...PARTNER_NGOS] : PARTNER_NGOS;
+    const candidatesPool =
+      forceSingleNgo && ngoOverride
+        ? [ngoOverride]
+        : ngoOverride
+        ? [ngoOverride, ...PARTNER_NGOS]
+        : PARTNER_NGOS;
     const uniquePool = candidatesPool
       .filter((ngo, idx, arr) => arr.findIndex((n) => n.id === ngo.id) === idx)
       .map((ngo) => {

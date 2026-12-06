@@ -199,7 +199,7 @@ export default function AdminDashboard({
             {stats.system_health}
           </div>
           <p className="text-xs text-[#5A6660] dark:text-stone-400 mt-1">
-            {stats.active_listings} open batches
+            {stats.active_listings} {stats.active_listings === 1 ? 'open batch' : 'open batches'}
           </p>
         </div>
       </section>
