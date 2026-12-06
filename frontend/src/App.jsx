@@ -482,8 +482,16 @@ function App() {
           setNotification(`Posted "${created.title}" (${created.quantity_meals} meals).`);
           return created;
         }
+        let detail = `HTTP ${res.status}`;
+        if (ct.includes('application/json')) {
+          const errBody = await res.json().catch(() => null);
+          if (errBody?.detail) detail = errBody.detail;
+        }
+        setNotification(`Could not save listing to server (${detail}).`);
+        return null;
       } catch {
-        // Fallback to local state if API unreachable
+        setNotification('Could not reach backend server to save listing. Check your connection.');
+        return null;
       }
     }
 

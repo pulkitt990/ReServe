@@ -1,7 +1,14 @@
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, Field, field_serializer, field_validator
 from typing import Optional, List, Dict, Any
-from datetime import datetime
+from datetime import datetime, timezone
 from app.models.entities import UserRole, ListingStatus, FoodType
+
+
+def to_naive_utc(value: Optional[datetime]) -> Optional[datetime]:
+    """Convert aware datetimes to naive UTC for TIMESTAMP WITHOUT TIME ZONE columns."""
+    if value is not None and value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
 
 
 class UserBase(BaseModel):
@@ -178,6 +185,11 @@ class ListingBase(BaseModel):
     handover_code: Optional[str] = None
     pickup_notes: Optional[str] = None
 
+    @field_validator("prep_time", "expiry_time", mode="after")
+    @classmethod
+    def normalize_listing_datetimes(cls, value: datetime) -> datetime:
+        return to_naive_utc(value)
+
 
 class ListingCreate(ListingBase):
     donor_id: Optional[str] = None  # If not provided, will default to current donor user
@@ -200,6 +212,11 @@ class ListingUpdate(BaseModel):
     packaging_condition: Optional[str] = None
     handover_code: Optional[str] = None
     pickup_notes: Optional[str] = None
+
+    @field_validator("prep_time", "expiry_time", mode="after")
+    @classmethod
+    def normalize_optional_datetimes(cls, value: Optional[datetime]) -> Optional[datetime]:
+        return to_naive_utc(value)
 
 
 class ListingStatusUpdate(BaseModel):

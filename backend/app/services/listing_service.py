@@ -1,5 +1,4 @@
-import math
-from datetime import datetime, timezone
+from datetime import datetime
 from typing import List, Dict, Any, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
@@ -13,18 +12,13 @@ from app.models.entities import (
     NGO,
     Allocation,
 )
-from app.schemas.domain import ListingCreate, ListingUpdate, ListingOut
+from app.schemas.domain import ListingCreate, ListingUpdate, ListingOut, to_naive_utc
 
 
 def calculate_minutes_to_expiry(expiry_time: datetime) -> float:
     """Calculates minutes remaining until expiry. Can be negative if already expired."""
     now = datetime.utcnow()
-    # Normalize naive datetimes
-    if expiry_time.tzinfo is not None:
-        expiry_naive = expiry_time.astimezone(timezone.utc).replace(tzinfo=None)
-    else:
-        expiry_naive = expiry_time
-    
+    expiry_naive = to_naive_utc(expiry_time)
     delta = (expiry_naive - now).total_seconds() / 60.0
     return round(delta, 1)
 
@@ -114,8 +108,10 @@ class ListingService:
 
     @staticmethod
     async def create_listing(db: AsyncSession, listing_in: ListingCreate, donor_id: str) -> ListingOut:
+        prep_time = to_naive_utc(listing_in.prep_time)
+        expiry_time = to_naive_utc(listing_in.expiry_time)
         # Validate that prep_time is before expiry_time
-        if listing_in.prep_time >= listing_in.expiry_time:
+        if prep_time >= expiry_time:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Prep time must be earlier than expiry time"
@@ -141,8 +137,8 @@ class ListingService:
             pickup_address=listing_in.pickup_address,
             latitude=listing_in.latitude,
             longitude=listing_in.longitude,
-            prep_time=listing_in.prep_time,
-            expiry_time=listing_in.expiry_time,
+            prep_time=prep_time,
+            expiry_time=expiry_time,
             photo_url=listing_in.photo_url,
             dietary_flags=listing_in.dietary_flags,
             allergens=listing_in.allergens,
@@ -197,14 +193,11 @@ class ListingService:
         if pickup_notes:
             listing.pickup_notes = pickup_notes
         if new_status == ListingStatus.PICKED_UP:
-            from app.models.entities import Allocation
-            from sqlalchemy.future import select
-            import datetime
             stmt = select(Allocation).filter(Allocation.listing_id == listing_id)
             res = await db.execute(stmt)
             alloc = res.scalar_one_or_none()
             if alloc:
-                alloc.picked_up_at = datetime.datetime.utcnow()
+                alloc.picked_up_at = datetime.utcnow()
                 alloc.status = "completed"
                 
         await db.commit()

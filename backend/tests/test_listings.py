@@ -89,3 +89,43 @@ async def test_create_and_lifecycle_listing():
             headers=headers,
         )
         assert res_invalid.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_create_listing_normalizes_timezone_aware_datetimes():
+    from datetime import timezone
+    from app.core.database import AsyncSessionLocal
+    from app.models.entities import Listing
+    from sqlalchemy.future import select
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        auth_res = await client.post("/api/v1/auth/demo-login", json={"role": "donor"})
+        assert auth_res.status_code == 200
+        headers = {"Authorization": f"Bearer {auth_res.json()['access_token']}"}
+
+        now_utc = datetime.now(timezone.utc)
+        payload = {
+            "title": "Timezone Aware ISO Bakery Box",
+            "food_type": "bakery",
+            "quantity_meals": 25,
+            "description": "Tests ISO Z and offset datetimes against naive DB DateTime columns",
+            "pickup_address": "12 High Street Arcade",
+            "latitude": 28.5625,
+            "longitude": 77.3315,
+            "prep_time": now_utc.isoformat().replace("+00:00", "Z"),
+            "expiry_time": (now_utc + timedelta(hours=3)).isoformat(),
+            "dietary_flags": ["vegetarian"],
+            "allergens": ["gluten"],
+            "storage_temp": "ambient",
+            "packaging_condition": "sealed_crates",
+        }
+        res = await client.post("/api/v1/listings/", json=payload, headers=headers)
+        assert res.status_code == 201
+        listing_id = res.json()["id"]
+
+        async with AsyncSessionLocal() as db:
+            db_res = await db.execute(select(Listing).where(Listing.id == listing_id))
+            row = db_res.scalar_one()
+            assert row.prep_time.tzinfo is None
+            assert row.expiry_time.tzinfo is None
