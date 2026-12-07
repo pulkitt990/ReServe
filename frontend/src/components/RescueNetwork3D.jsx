@@ -912,7 +912,7 @@ export default function RescueNetwork3D({ onRouteChange }) {
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-[#2D6A4F] dark:bg-[#52B788] animate-pulse" />
           <span className="text-xs font-bold uppercase tracking-widest text-[#1B4332] dark:text-[#74C69D]">
-            Interactive Food Rescue Route
+            Food Rescue Route
           </span>
         </div>
         <button
